@@ -123,7 +123,7 @@ export const setKiFrage = (v: 'nein' | 'eingerichtet') => { try { localStorage.s
 export type KiAnbieter = 'gemini';
 export interface KiConfig { anbieter: KiAnbieter; schluessel: string; modell?: string }
 export const KI_ANBIETER: Record<KiAnbieter, { name: string; kurz: string; modell: string; keyUrl: string; keyHost: string }> = {
-  gemini: { name: 'Google Gemini', kurz: 'Gemini', modell: 'gemini-3.8-flash', keyUrl: 'https://aistudio.google.com/app/apikey', keyHost: 'aistudio.google.com' },
+  gemini: { name: 'Google Gemini', kurz: 'Gemini', modell: 'gemini-3.5-flash-lite', keyUrl: 'https://aistudio.google.com/app/apikey', keyHost: 'aistudio.google.com' },
 };
 const KI_KEY = 'malzatlas.ki';
 export function getKi(): KiConfig | null {
@@ -151,15 +151,25 @@ export function parseJsonText(t: string): unknown {
 function fehlerText(status: number, k: KiConfig): string {
   const n = KI_ANBIETER[k.anbieter].kurz;
   if (status === 400 || status === 401 || status === 403) return `${n} lehnt den Schlüssel ab. Prüfe ihn im Profil unter „KI-Unterstützung“.`;
-  if (status === 404) return `${n} kennt das Modell „${k.modell || KI_ANBIETER[k.anbieter].modell}“ nicht. Trag im Profil unter „Erweitert“ ein anderes Modell ein, z. B. gemini-3.6-flash.`;
+  if (status === 404) return `${n} kennt das Modell „${k.modell || KI_ANBIETER[k.anbieter].modell}“ nicht. Trag im Profil unter „Erweitert“ ein anderes Modell ein, z. B. gemini-flash-lite-latest.`;
   if (status === 429) return `Dein Limit bei ${n} ist für den Moment erreicht. Versuch es später erneut.`;
-  if (status >= 500) return `${n} ist gerade nicht verfügbar. Versuch es später erneut.`;
+  if (status >= 500) return `${n} ist gerade überlastet oder nicht verfügbar. Versuch es später erneut.`;
   return `${n} antwortet mit Fehler ${status}.`;
 }
 
 /** Schickt Text und Bilder direkt vom Gerät an Google Gemini und gibt den Antworttext zurück. */
 export async function kiAnfrage(k: KiConfig, prompt: string, dataUrls: string[], signal?: AbortSignal): Promise<string> {
-  const modell = k.modell || KI_ANBIETER[k.anbieter].modell;
+  // Ist das Modell überlastet (503) oder unbekannt (404), einmal auf Googles „aktuelles Flash-Lite“ ausweichen.
+  const erst = k.modell || KI_ANBIETER[k.anbieter].modell;
+  try { return await kiAnfrageModell(k, erst, prompt, dataUrls, signal); } catch (e) {
+    const st = (e as { status?: number }).status;
+    if ((st === 503 || st === 404) && erst !== KI_AUSWEICH) return kiAnfrageModell(k, KI_AUSWEICH, prompt, dataUrls, signal);
+    throw e;
+  }
+}
+const KI_AUSWEICH = 'gemini-flash-lite-latest';
+
+async function kiAnfrageModell(k: KiConfig, modell: string, prompt: string, dataUrls: string[], signal?: AbortSignal): Promise<string> {
   const bilder = dataUrls.map((u) => { const m = u.match(/^data:([^;]+);base64,(.*)$/); return m ? { mime: m[1], data: m[2] } : null; }).filter(Boolean) as { mime: string; data: string }[];
   let res: Response;
   try {
@@ -171,7 +181,7 @@ export async function kiAnfrage(k: KiConfig, prompt: string, dataUrls: string[],
     if (signal?.aborted) throw new DOMException('Abgebrochen', 'AbortError');
     throw new Error(`${KI_ANBIETER[k.anbieter].kurz} ist nicht erreichbar. Prüfe deine Internetverbindung.`);
   }
-  if (!res.ok) throw new Error(fehlerText(res.status, k));
+  if (!res.ok) throw Object.assign(new Error(fehlerText(res.status, k)), { status: res.status });
   const j: any = await res.json();
   const kandidat = j?.candidates?.[0];
   if (kandidat?.finishReason === 'SAFETY' || j?.promptFeedback?.blockReason) throw new Error('Gemini hat die Anfrage abgelehnt. Bitte trage die Angaben manuell ein.');

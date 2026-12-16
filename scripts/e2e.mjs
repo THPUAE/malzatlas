@@ -303,7 +303,7 @@ await page.getByRole('button', { name: 'Etiketten lesen' }).click();
 await page.getByRole('button', { name: 'Diesmal erlauben' }).click({ timeout: 90000 });
 await page.locator('form.review').waitFor({ timeout: 90000 });
 const gcall = geminiCalls.at(-1);
-ok('Gemini: Fotos gehen mit dem eigenen Schlüssel direkt an Google', gcall?.key === 'TEST-SCHLUESSEL' && gcall?.bilder === 2 && gcall.url.includes('gemini-3.8-flash:generateContent'), JSON.stringify(gcall));
+ok('Gemini: Fotos gehen mit dem eigenen Schlüssel direkt an Google', gcall?.key === 'TEST-SCHLUESSEL' && gcall?.bilder === 2 && gcall.url.includes('gemini-3.5-flash-lite:generateContent'), JSON.stringify(gcall));
 await page.getByRole('button', { name: /^Mehr Angaben/ }).click();
 ok('Gemini: Antwort füllt zusätzliche Felder (Stammwürze)', (await field('Stammwürze (°P)').locator('input').inputValue()) === '17', await field('Stammwürze (°P)').locator('input').inputValue());
 await page.getByRole('button', { name: 'Verwerfen' }).click();
