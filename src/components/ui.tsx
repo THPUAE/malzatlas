@@ -120,16 +120,21 @@ export function StatusBadge({ meta, value }: { meta?: FieldMeta; value?: string 
 
 export function Modal({ title, onClose, children, wide = false, labelledBy }: { title: string; onClose(): void; children: ReactNode; wide?: boolean; labelledBy?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  // onClose ändert sich bei vielen Aufrufern mit jedem Rendern (z. B. bei jedem Tastendruck im Formular).
+  // Deshalb nur über eine Referenz nutzen: Der Dialog setzt den Fokus nur EINMAL beim Öffnen –
+  // sonst springt er nach jedem Buchstaben aus dem Eingabefeld und die Tastatur schließt sich.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('noscroll');
     return () => { document.removeEventListener('keydown', onKey); document.body.classList.remove('noscroll'); prev?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current(); }}>
       <div className={`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={labelledBy ? undefined : title} aria-labelledby={labelledBy} tabIndex={-1} ref={ref}>
         <div className="topline">
           <h2 id={labelledBy}>{title}</h2>
