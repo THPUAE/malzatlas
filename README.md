@@ -57,7 +57,11 @@ Deine Daten liegen nie auf diesem Hosting, sondern im Browser deines Handys (Ind
 
 Alle Vorschläge tragen Wert, Quelle, Beleg und Status (`erkannt`, `prüfen`, `offen`, `bestätigt`). Von dir geänderte Felder werden nie überschrieben. Korrigiert wird nur bei eindeutiger, kleiner Abweichung (je nach Wortlänge 1–3 Zeichen); unbekannte Namen bleiben so, wie sie gelesen wurden, und stehen auf „prüfen“. Katalog-Alkoholwerte sind typische Herstellerangaben und werden immer als „prüfen“ übernommen – der Wert vom Etikett hat Vorrang, bei Abweichung fragt die App nach. Es gibt keine erfundenen Sicherheits-Prozentwerte.
 
-### Optionaler Analyse-Server (Claude API)
+### KI-Unterstützung mit Google Gemini (eigener Schlüssel je Person)
+
+Jede Person kann unter Profil › „KI-Unterstützung mit Google Gemini“ ihren eigenen, kostenlosen Gemini-API-Schlüssel aus Google AI Studio hinterlegen. Der Schlüssel wird nur im Browser dieses Geräts gespeichert (localStorage `malzatlas.ki`), nie im Konto und nicht über Supabase synchronisiert. Die Fotos (verkleinert, ohne EXIF/GPS) gehen nach Freigabe direkt an `generativelanguage.googleapis.com`. Standardmodell `gemini-3.8-flash`, unter „Erweitert“ änderbar. Beim ersten Hinzufügen eines Biers fragt die Webapp einmal danach; nach „Nein danke, nicht mehr fragen“ oder nach erfolgreicher Einrichtung erscheint die Frage nicht mehr (pro Gerät). In den Tests wird Google nur nachgestellt; mit einem echten Schlüssel ist es noch nicht getestet.
+
+### Optionaler Analyse-Server (Claude API, in der Oberfläche ausgeblendet)
 
 `server/analyze-server.mjs` hält den API-Schlüssel serverseitig. **Kostenpflichtig** über dein Anthropic-Konto – nur einrichten, wenn du das willst.
 

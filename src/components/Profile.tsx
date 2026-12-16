@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../store';
 import { makeBackup, planImport, tastingsCsv } from '../lib/backup';
 import { blobToDataUrl, dataUrlToBlob } from '../lib/image';
 import { isArtifact, saveFile } from '../services/platform';
-import { getEndpoint, setEndpoint } from '../services/analysis';
 import { offAvailable, offEnabled, setOffEnabled } from '../services/catalog';
 import { ocrAvailable, ocrEnabled, setOcrEnabled } from '../services/ocr';
 import { todayLocal } from '../lib/dates';
@@ -12,6 +11,7 @@ import { CATALOG } from '../data/catalog';
 import { useAccount } from '../services/account';
 import { cloudConfigured } from '../services/cloud';
 import { CloudAccount } from './CloudAccount';
+import { KiSetup } from './KiSetup';
 
 export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?: boolean }) {
   const s = useStore();
@@ -20,13 +20,6 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
   const [msg, setMsg] = useState('');
   const [copyText, setCopyText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [ep, setEp] = useState(getEndpoint());
-  const epRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!focusKi) return;
-    const t = setTimeout(() => { document.getElementById('ki')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); epRef.current?.focus({ preventScroll: true }); }, 60);
-    return () => clearTimeout(t);
-  }, [focusKi]);
   const [off, setOff] = useState(offEnabled());
   const [ocr, setOcr] = useState(ocrEnabled());
   const [consent, setConsent] = useState(() => { try { return localStorage.getItem('malzatlas.aiConsent') ?? ''; } catch { return ''; } });
@@ -122,21 +115,9 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
         <p>{isArtifact ? 'In Claude liest die Claude-Bildanalyse deine Etiketten (nach Freigabe, ohne GPS- und EXIF-Daten).' : 'Die Texterkennung läuft direkt auf diesem Gerät. Danach gleicht Malzatlas Namen, Brauerei und Stil mit deiner Sammlung und dem eingebauten Katalog ab, korrigiert Lesefehler und ergänzt bekannte Angaben.'}</p>
         {ocrAvailable() && <label className="switch"><input type="checkbox" checked={ocr} onChange={(e) => { setOcr(e.target.checked); setOcrEnabled(e.target.checked); }} /> Texterkennung auf dem Gerät</label>}
         {offAvailable() && <label className="switch"><input type="checkbox" checked={off} onChange={(e) => { setOff(e.target.checked); setOffEnabled(e.target.checked); }} /> Barcode bei Open Food Facts nachschlagen (sendet nur die Nummer)</label>}
-        <p className="note">Claude-Freigabe: <strong>{consent === 'always' ? 'immer erlaubt' : 'jedes Mal fragen'}</strong> {consent === 'always' && <button type="button" className="linkbtn" onClick={() => { try { localStorage.removeItem('malzatlas.aiConsent'); } catch { /* */ } setConsent(''); }}>Zurücksetzen</button>}</p>
+        <p className="note">{isArtifact ? "Claude-Freigabe" : "KI-Freigabe"}: <strong>{consent === 'always' ? 'immer erlaubt' : 'jedes Mal fragen'}</strong> {consent === 'always' && <button type="button" className="linkbtn" onClick={() => { try { localStorage.removeItem('malzatlas.aiConsent'); } catch { /* */ } setConsent(''); }}>Zurücksetzen</button>}</p>
         {!isArtifact && (
-          <div className="kisetup" id="ki">
-            <h4>KI-Unterstützung (Claude)</h4>
-            <p className="note">Mit einer KI-Verbindung liest Claude die Etikettenfotos aus und füllt die Felder vollständiger aus. So richtest du sie ein:</p>
-            <ol className="note">
-              <li>Bei console.anthropic.com einen API-Schlüssel erstellen (kostenpflichtig je Analyse, meist wenige Cent).</li>
-              <li>Den Analyse-Server aus dem Projektordner <code>server/</code> starten und den Schlüssel dort als <code>ANTHROPIC_API_KEY</code> hinterlegen. Der Schlüssel gehört nie in die App.</li>
-              <li>Die Adresse des Servers hier eintragen, zum Beispiel <code className="url">https://dein-server.example/api/analyse</code>.</li>
-            </ol>
-            <label className="block">Adresse deines Analyse-Servers
-              <input ref={epRef} value={ep} placeholder="https://dein-server.example/api/analyse" onChange={(e) => setEp(e.target.value)} onBlur={() => setEndpoint(ep.trim())} inputMode="url" type="url" />
-            </label>
-            {getEndpoint() ? <p className="note">KI-Unterstützung ist eingerichtet. Feld leeren, um sie abzuschalten.</p> : null}
-          </div>
+          <KiSetup focus={focusKi} />
         )}
       </section>
 

@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from 'react';
+import { KI_ANBIETER, getKi, setKi, testKi } from '../services/analysis';
+
+const SCHRITTE = [
+  'Tippe unten auf „Schlüssel bei Google holen“ und melde dich mit deinem Google-Konto an.',
+  'Tippe auf „API-Schlüssel erstellen“ („Create API key“). Falls gefragt, wähle ein beliebiges Projekt oder lass Google eins anlegen.',
+  'Kopiere den Schlüssel, füge ihn hier ein und tippe auf „Speichern und testen“.',
+];
+
+/** Einrichtung der KI-Unterstützung mit eigenem Schlüssel (nur Webapp). */
+export function KiSetup({ focus = false }: { focus?: boolean }) {
+  const start = getKi();
+  const anbieter = 'gemini' as const;
+  const [schluessel, setSchluessel] = useState(start?.schluessel ?? '');
+  const [modell, setModell] = useState(start?.modell ?? '');
+  const [aktiv, setAktiv] = useState(!!start);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const keyRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!focus) return;
+    const t = setTimeout(() => { document.getElementById('ki')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); keyRef.current?.focus({ preventScroll: true }); }, 60);
+    return () => clearTimeout(t);
+  }, [focus]);
+
+  const info = KI_ANBIETER[anbieter];
+  async function speichern(e: React.FormEvent) {
+    e.preventDefault();
+    const k = { anbieter, schluessel: schluessel.trim(), modell: modell.trim() || undefined };
+    if (!k.schluessel) { setStatus({ ok: false, text: 'Bitte füge zuerst deinen Schlüssel ein.' }); return; }
+    setBusy(true); setStatus({ ok: true, text: `Verbindung zu ${info.kurz} wird getestet …` });
+    try {
+      await testKi(k);
+      setKi(k); setAktiv(true);
+      setStatus({ ok: true, text: `Funktioniert. ${info.kurz} hilft ab jetzt beim Ausfüllen.` });
+    } catch (err) {
+      setStatus({ ok: false, text: `${(err as Error).name === 'AbortError' ? `${info.kurz} hat nicht rechtzeitig geantwortet.` : (err as Error).message} Der Schlüssel wurde nicht gespeichert.` });
+    } finally { setBusy(false); }
+  }
+  function entfernen() { setKi(null); setAktiv(false); setSchluessel(''); setModell(''); setStatus({ ok: true, text: 'Schlüssel von diesem Gerät entfernt.' }); }
+
+  return (
+    <div className="kisetup" id="ki">
+      <h4>KI-Unterstützung mit Google Gemini</h4>
+      <p className="note">Mit Gemini liest Malzatlas die Etikettenfotos noch genauer aus und füllt auch seltene Biere vollständig aus. Dein Schlüssel wird nur auf diesem Gerät gespeichert, nicht in deinem Konto, und die Fotos gehen ohne GPS- und EXIF-Daten direkt an Google.</p>
+      {aktiv && <p className="kistatus ok">Gemini ist auf diesem Gerät eingerichtet.</p>}
+      <form onSubmit={speichern}>
+        <p className="note">Kostenlos mit deinem Google-Konto, ohne Abo und ohne Kreditkarte. Google erlaubt eine begrenzte Zahl an Analysen pro Tag. In der kostenlosen Stufe darf Google die gesendeten Etikettenfotos zur Verbesserung seiner Dienste verwenden.</p>
+        <ol className="note">{SCHRITTE.map((x) => <li key={x}>{x}</li>)}</ol>
+        <a className="soft btnlink" href={info.keyUrl} target="_blank" rel="noopener noreferrer">Schlüssel bei Google holen</a>
+        <label className="block">Dein Gemini-Schlüssel
+          <input ref={keyRef} type="password" value={schluessel} onChange={(e) => setSchluessel(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Schlüssel hier einfügen" />
+        </label>
+        <details className="kiadv">
+          <summary>Erweitert</summary>
+          <label className="block">Modell (leer lassen für {info.modell})
+            <input value={modell} onChange={(e) => setModell(e.target.value)} placeholder={info.modell} autoCapitalize="off" spellCheck={false} />
+          </label>
+        </details>
+        <div className="actions">
+          <button type="submit" className="primary" disabled={busy}>{busy ? 'Wird getestet …' : 'Speichern und testen'}</button>
+          {aktiv && <button type="button" className="soft" onClick={entfernen}>Schlüssel entfernen</button>}
+        </div>
+        {status && <p className={`kistatus ${status.ok ? 'ok' : 'err'}`} role="status">{status.text}</p>}
+      </form>
+    </div>
+  );
+}

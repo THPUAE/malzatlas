@@ -241,7 +241,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
               form = applySuggestions(form, res.suggestions);
               if (res.candidates.length > 1) form = { ...form, candidates: res.candidates };
               d = { ...d, form }; setDraft(d); read = true;
-              upd(3, 'fertig', res.note ? `Claude: ${res.note}` : 'Claude-Bildanalyse');
+              upd(3, 'fertig', res.note ? `KI: ${res.note}` : 'KI-Bildanalyse');
             } else upd(3, read ? 'fertig' : 'übersprungen', read ? 'Lokale Texterkennung' : 'Nur lokale Auswertung gewählt');
           }
         } else {
@@ -384,8 +384,8 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           </ol>
           {consentAsk && (
             <div className="consent" role="dialog" aria-label="Bildanalyse freigeben">
-              <h3>Etikett von Claude lesen lassen?</h3>
-              <p>Anbieter: <strong>{consentAsk.provider}</strong>. Übertragen werden nur verkleinerte Kopien deiner Fotos, ohne GPS- und EXIF-Daten. Die Auswertung wird nicht in deinem Bierpass veröffentlicht.</p>
+              <h3>{isArtifact ? 'Etikett von Claude lesen lassen?' : 'Etikett von der KI lesen lassen?'}</h3>
+              <p>Anbieter: <strong>{consentAsk.provider}</strong>. Übertragen werden nur verkleinerte Kopien deiner Fotos, ohne GPS- und EXIF-Daten, direkt an diesen Anbieter. Die Auswertung wird nicht in deinem Bierpass veröffentlicht.</p>
               <div className="row gap wrap">
                 <button type="button" className="primary" onClick={() => consentAsk.resolve('once')}>Diesmal erlauben</button>
                 <button type="button" className="soft" onClick={() => consentAsk.resolve('always')}>Immer erlauben</button>

@@ -1,7 +1,7 @@
 import type { FieldMeta, ReviewForm, Suggestion } from '../types';
 
 export const SOURCE_LABEL: Record<string, string> = {
-  manuell: 'deine Eingabe', exif: 'Foto-Metadaten', gerät: 'Gerät', barcode: 'Barcode', claude: 'Claude-Bildanalyse',
+  manuell: 'deine Eingabe', exif: 'Foto-Metadaten', gerät: 'Gerät', barcode: 'Barcode', claude: 'KI-Bildanalyse',
   texterkennung: 'Texterkennung', openfoodfacts: 'Open Food Facts', bierdatenbank: 'Bierdatenbank', sammlung: 'deine Sammlung', katalog: 'Malzatlas-Katalog', schreibweise: 'Schreibweisen-Abgleich', beispiel: 'Beispieldaten',
 };
 

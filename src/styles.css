@@ -472,7 +472,7 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 
 .cloud form { margin-top: 12px; }
 .cloud .syncline { display: flex; align-items: center; gap: 7px; color: #3d5a4f; font-weight: 560; margin: 8px 0; }
-.cloud .ok { color: #1f6b47; } .cloud .warn { color: var(--red, #B83936); }
+.cloud .ok { color: #1f6b47; } .cloud .warn { color: var(--blush); }
 .cloud .seg { display: inline-flex; background: #eef0e6; border-radius: 999px; padding: 4px; gap: 4px; margin-top: 8px; }
 .cloud .seg button { border: 0; background: transparent; border-radius: 999px; padding: 9px 16px; min-height: 40px; font-weight: 600; color: #3d5a4f; }
 .cloud .seg button[aria-selected=true] { background: #123F33; color: #fff; }
@@ -487,3 +487,13 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .kisetup ol li { margin-bottom: 4px; }
 .kisetup code { font-size: .8rem; background: rgba(18, 63, 51, .07); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
 .kisetup code.url { white-space: normal; word-break: break-all; }
+.kiwahl { margin: 8px 0 10px; width: 100%; }
+.kiwahl button { flex: 1; padding: 0 6px; }
+.kiwahl button small { font-size: .72rem; font-weight: 600; opacity: .8; margin-left: 4px; }
+.kiwahl [aria-checked=true] { background: var(--green); color: white; }
+.btnlink { display: inline-flex; align-items: center; text-decoration: none; margin: 2px 0 12px; }
+.kiadv { margin: 8px 0 12px; }
+.kiadv summary { cursor: pointer; font-weight: 650; color: #246249; font-size: .9rem; min-height: 36px; display: flex; align-items: center; }
+.kistatus { font-size: .9rem; margin: 10px 0 0; font-weight: 600; }
+.kistatus.ok { color: #246249; }
+.kistatus.err { color: var(--blush); }

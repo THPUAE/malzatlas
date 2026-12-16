@@ -79,8 +79,10 @@ export async function analysisAvailability(): Promise<AnalysisAvailability> {
     try { const lim = await s.limits(); if (!lim?.images) return { available: false, provider: 'Claude (Anthropic)', reason: 'Bildanalyse ist in dieser Ansicht nicht verfügbar.' }; } catch { /* limits optional */ }
     return { available: true, provider: 'Claude (Anthropic) über dein Claude-Konto' };
   }
+  const ki = getKi();
+  if (ki) return { available: true, provider: `${KI_ANBIETER[ki.anbieter].name} mit deinem eigenen Schlüssel` };
   const ep = getEndpoint();
-  if (!ep) return { available: false, provider: 'Claude (Anthropic)', reason: 'Kein Analyse-Server eingerichtet (siehe Profil › Bildanalyse).' };
+  if (!ep) return { available: false, provider: 'KI', reason: 'Keine KI hinterlegt (Profil › KI-Unterstützung).' };
   return { available: true, provider: `Claude (Anthropic) über deinen Server ${new URL(ep, location.href).host}` };
 }
 
@@ -98,6 +100,8 @@ export async function analyzeImages(images: Blob[], signal: AbortSignal): Promis
       throw new Error('Die Bildanalyse ist fehlgeschlagen. Deine Fotos und Eingaben bleiben erhalten.');
     }
   }
+  const ki = getKi();
+  if (ki) return toSuggestions(parseJsonText(await kiAnfrage(ki, ANALYSIS_PROMPT, await Promise.all(images.map(blobToDataUrl)), signal)));
   const ep = getEndpoint();
   const body = { prompt: ANALYSIS_PROMPT, images: await Promise.all(images.map(blobToDataUrl)) };
   const res = await fetch(ep, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
@@ -109,7 +113,75 @@ export async function analyzeImages(images: Blob[], signal: AbortSignal): Promis
 // 'nein' = abgelehnt, nicht erneut fragen; 'eingerichtet' = Analyse-Server hinterlegt.
 const KI_FRAGE_KEY = 'malzatlas.kiFrage';
 export const kiFrageOffen = () => {
-  if (isArtifact || getEndpoint()) return false;
+  if (isArtifact || getEndpoint() || getKi()) return false;
   try { const v = localStorage.getItem(KI_FRAGE_KEY); return v !== 'nein' && v !== 'eingerichtet'; } catch { return false; }
 };
 export const setKiFrage = (v: 'nein' | 'eingerichtet') => { try { localStorage.setItem(KI_FRAGE_KEY, v); } catch { /* */ } };
+
+
+// ---------- Eigener KI-Schlüssel je Person (nur auf diesem Gerät gespeichert, nie synchronisiert)
+export type KiAnbieter = 'gemini';
+export interface KiConfig { anbieter: KiAnbieter; schluessel: string; modell?: string }
+export const KI_ANBIETER: Record<KiAnbieter, { name: string; kurz: string; modell: string; keyUrl: string; keyHost: string }> = {
+  gemini: { name: 'Google Gemini', kurz: 'Gemini', modell: 'gemini-3.8-flash', keyUrl: 'https://aistudio.google.com/app/apikey', keyHost: 'aistudio.google.com' },
+};
+const KI_KEY = 'malzatlas.ki';
+export function getKi(): KiConfig | null {
+  if (isArtifact) return null;
+  try {
+    const v = JSON.parse(localStorage.getItem(KI_KEY) ?? 'null') as KiConfig | null;
+    return v && v.anbieter in KI_ANBIETER && typeof v.schluessel === 'string' && v.schluessel.trim() ? v : null;
+  } catch { return null; }
+}
+export function setKi(v: KiConfig | null) {
+  try {
+    if (!v) { localStorage.removeItem(KI_KEY); return; }
+    localStorage.setItem(KI_KEY, JSON.stringify({ anbieter: v.anbieter, schluessel: v.schluessel.trim(), modell: v.modell?.trim() || undefined }));
+    localStorage.setItem(KI_FRAGE_KEY, 'eingerichtet');
+  } catch { /* */ }
+}
+
+/** Holt aus einer Modellantwort das JSON-Objekt (auch wenn es in ```json … ``` steht). */
+export function parseJsonText(t: string): unknown {
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('Die KI hat keine auswertbare Antwort geliefert. Deine Fotos und Eingaben bleiben erhalten.');
+  try { return JSON.parse(t.slice(a, b + 1)); } catch { throw new Error('Die KI-Antwort war unvollständig. Versuch es erneut oder trage manuell ein.'); }
+}
+
+function fehlerText(status: number, k: KiConfig): string {
+  const n = KI_ANBIETER[k.anbieter].kurz;
+  if (status === 400 || status === 401 || status === 403) return `${n} lehnt den Schlüssel ab. Prüfe ihn im Profil unter „KI-Unterstützung“.`;
+  if (status === 404) return `${n} kennt das Modell „${k.modell || KI_ANBIETER[k.anbieter].modell}“ nicht. Trag im Profil unter „Erweitert“ ein anderes Modell ein, z. B. gemini-3.6-flash.`;
+  if (status === 429) return `Dein Limit bei ${n} ist für den Moment erreicht. Versuch es später erneut.`;
+  if (status >= 500) return `${n} ist gerade nicht erreichbar. Versuch es später erneut.`;
+  return `${n} antwortet mit Fehler ${status}.`;
+}
+
+/** Schickt Text und Bilder direkt vom Gerät an Google Gemini und gibt den Antworttext zurück. */
+export async function kiAnfrage(k: KiConfig, prompt: string, dataUrls: string[], signal?: AbortSignal): Promise<string> {
+  const modell = k.modell || KI_ANBIETER[k.anbieter].modell;
+  const bilder = dataUrls.map((u) => { const m = u.match(/^data:([^;]+);base64,(.*)$/); return m ? { mime: m[1], data: m[2] } : null; }).filter(Boolean) as { mime: string; data: string }[];
+  let res: Response;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modell)}:generateContent`, {
+      method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': k.schluessel },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }, ...bilder.map((b) => ({ inline_data: { mime_type: b.mime, data: b.data } }))] }] }),
+    });
+  } catch (e) {
+    if (signal?.aborted) throw new DOMException('Abgebrochen', 'AbortError');
+    throw new Error(`${KI_ANBIETER[k.anbieter].kurz} ist nicht erreichbar. Prüfe deine Internetverbindung.`);
+  }
+  if (!res.ok) throw new Error(fehlerText(res.status, k));
+  const j: any = await res.json();
+  const kandidat = j?.candidates?.[0];
+  if (kandidat?.finishReason === 'SAFETY' || j?.promptFeedback?.blockReason) throw new Error('Gemini hat die Anfrage abgelehnt. Bitte trage die Angaben manuell ein.');
+  const text = (kandidat?.content?.parts ?? []).map((p: any) => (typeof p?.text === 'string' && !p.thought ? p.text : '')).join('');
+  if (!text.trim()) throw new Error(`${KI_ANBIETER[k.anbieter].kurz} hat keine Antwort geliefert.`);
+  return text;
+}
+
+/** Kurzer Verbindungstest (nur Text, keine Fotos). */
+export async function testKi(k: KiConfig): Promise<void> {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 30000);
+  try { await kiAnfrage(k, 'Antworte nur mit dem Wort OK.', [], ac.signal); } finally { clearTimeout(t); }
+}

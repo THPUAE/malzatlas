@@ -48,12 +48,12 @@ const scanBtn = () => page.getByRole('button', { name: 'Bier scannen' }).first()
 const kiDlg = () => page.getByRole('dialog', { name: 'KI-Unterstützung hinterlegen?' });
 await scanBtn().click();
 await kiDlg().waitFor({ timeout: 5000 }).catch(() => {});
-ok('Erstes Hinzufügen zeigt das KI-Popup mit zwei Knöpfen', (await kiDlg().count()) === 1 && (await kiDlg().getByRole('button', { name: 'KI-Unterstützung einrichten' }).count()) === 1 && (await kiDlg().getByRole('button', { name: 'Nein danke, nicht mehr fragen' }).count()) === 1);
+ok('Erstes Hinzufügen zeigt das KI-Popup mit zwei Knöpfen', (await kiDlg().count()) === 1 && (await kiDlg().getByRole('button', { name: 'Gemini einrichten' }).count()) === 1 && (await kiDlg().getByRole('button', { name: 'Nein danke, nicht mehr fragen' }).count()) === 1);
 await page.screenshot({ path: `${SHOTS}/01b-ki-popup.png` });
-await kiDlg().getByRole('button', { name: 'KI-Unterstützung einrichten' }).click();
+await kiDlg().getByRole('button', { name: 'Gemini einrichten' }).click();
 await page.getByRole('dialog', { name: 'Mein Bierpass' }).waitFor();
 await page.waitForTimeout(400);
-ok('„Einrichten“ öffnet die KI-Einstellungen mit Fokus im Adressfeld', await page.evaluate(() => document.activeElement?.closest('#ki') != null));
+ok('„Gemini einrichten“ öffnet die KI-Einstellungen mit Fokus im Schlüsselfeld', await page.evaluate(() => document.activeElement?.closest('#ki') != null));
 await page.screenshot({ path: `${SHOTS}/01c-ki-einrichten.png` });
 await page.getByRole('dialog', { name: 'Mein Bierpass' }).getByRole('button', { name: 'Schließen' }).first().click();
 await scanBtn().click();
@@ -269,6 +269,46 @@ ok('Test 9: Hinweis „Bekanntes Bier erkannt“ und erkannter Text einsehbar', 
 await page.screenshot({ path: `${SHOTS}/12-ocr-pruefen.png` });
 await page.getByRole('button', { name: 'Verwerfen' }).click();
 await page.screenshot({ path: `${SHOTS}/09-statistik.png`, fullPage: true });
+
+// ---- Gemini mit eigenem Schlüssel (Antworten von Google im Test nachgestellt, kein echter Aufruf)
+const geminiCalls = [];
+await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+  const req = route.request(); const body = JSON.parse(req.postData() || '{}');
+  const parts = body.contents?.[0]?.parts ?? [];
+  geminiCalls.push({ key: req.headers()['x-goog-api-key'], url: req.url(), bilder: parts.filter((p) => p.inline_data).length });
+  if (req.headers()['x-goog-api-key'] !== 'TEST-SCHLUESSEL') return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"code":400,"message":"API key not valid"}}' });
+  const text = parts.some((p) => p.inline_data)
+    ? JSON.stringify({ felder: { name: { wert: 'Duvel', beleg: 'DUVEL', seite: 'vorne', unsicher: false }, brewery: { wert: 'Duvel Moortgat', seite: 'hinten' }, plato: { wert: '17', beleg: '17 °P', seite: 'hinten' } }, varianten: [], hinweis: 'Belgisches Starkbier' })
+    : 'OK';
+  return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] }) });
+});
+await page.goto(BASE + '#profil');
+const prof = page.getByRole('dialog', { name: 'Mein Bierpass' });
+await prof.waitFor();
+const keyInput = prof.getByLabel('Dein Gemini-Schlüssel');
+await keyInput.fill('FALSCH');
+await prof.getByRole('button', { name: 'Speichern und testen' }).click();
+await prof.locator('.kistatus.err').waitFor({ timeout: 10000 });
+ok('Gemini: falscher Schlüssel wird abgelehnt und nicht gespeichert', (await page.evaluate(() => localStorage.getItem('malzatlas.ki'))) === null, await prof.locator('.kistatus.err').textContent());
+await keyInput.fill('TEST-SCHLUESSEL');
+await prof.getByRole('button', { name: 'Speichern und testen' }).click();
+await prof.getByText(/Funktioniert/).waitFor({ timeout: 10000 });
+ok('Gemini: Schlüssel getestet und nur auf dem Gerät gespeichert', JSON.parse(await page.evaluate(() => localStorage.getItem('malzatlas.ki')) || '{}').anbieter === 'gemini');
+await page.screenshot({ path: `${SHOTS}/13-gemini-eingerichtet.png` });
+await prof.getByRole('button', { name: 'Schließen' }).first().click();
+await page.goto(BASE + '#sammlung');
+await openScan();
+await gallery(['ocr-front.jpg', 'ocr-back.jpg']);
+await page.getByRole('button', { name: 'Etiketten lesen' }).click();
+await page.getByRole('button', { name: 'Diesmal erlauben' }).click({ timeout: 90000 });
+await page.locator('form.review').waitFor({ timeout: 90000 });
+const gcall = geminiCalls.at(-1);
+ok('Gemini: Fotos gehen mit dem eigenen Schlüssel direkt an Google', gcall?.key === 'TEST-SCHLUESSEL' && gcall?.bilder === 2 && gcall.url.includes('gemini-3.8-flash:generateContent'), JSON.stringify(gcall));
+await page.getByRole('button', { name: /^Mehr Angaben/ }).click();
+ok('Gemini: Antwort füllt zusätzliche Felder (Stammwürze)', (await field('Stammwürze (°P)').locator('input').inputValue()) === '17', await field('Stammwürze (°P)').locator('input').inputValue());
+await page.getByRole('button', { name: 'Verwerfen' }).click();
+await page.unroute('https://generativelanguage.googleapis.com/**');
+await page.evaluate(() => localStorage.removeItem('malzatlas.ki'));
 
 // ---- Test 8: Breiten, Querformat, lange Namen
 await page.goto(BASE + '#sammlung');
