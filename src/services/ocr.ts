@@ -74,10 +74,61 @@ export async function recognizeText(blob: Blob, sideLabel: string, signal: Abort
   if (!ocrAvailable() || !ocrEnabled()) return { suggestions: [], text: '', lines: [] };
   const worker = await within(getWorker(), 90000, 'Das Laden der Texterkennung');
   if (signal.aborted) throw new DOMException('Abgebrochen', 'AbortError');
-  const { data } = await within(worker.recognize(blob, {}, { text: true, blocks: true }), 90000, 'Die Texterkennung');
-  if (signal.aborted) throw new DOMException('Abgebrochen', 'AbortError');
-  const lines: OcrLine[] = [];
-  for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) lines.push({ text: l.text.trim(), conf: l.confidence, height: l.bbox.y1 - l.bbox.y0 });
-  const text = data.text ?? '';
+  const pass = async (img: Blob | HTMLCanvasElement) => {
+    const { data } = await within(worker.recognize(img, {}, { text: true, blocks: true }), 90000, 'Die Texterkennung');
+    if (signal.aborted) throw new DOMException('Abgebrochen', 'AbortError');
+    const ls: OcrLine[] = [];
+    for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) ls.push({ text: l.text.trim(), conf: l.confidence, height: l.bbox.y1 - l.bbox.y0 });
+    return { text: data.text ?? '', lines: ls };
+  };
+  const first = await pass(blob);
+  let text = first.text; let lines = first.lines;
+  // Szenenfotos (Flasche klein im Bild, gewölbtes Etikett, wenig Kontrast): zusätzlich mit verstärktem Kontrast
+  // und vergrößertem Bildausschnitt lesen. Saubere Etikettenfotos brauchen das nicht.
+  if (textQuality(first.lines) < 3) {
+    const variants = await enhancedVariants(blob).catch(() => [] as HTMLCanvasElement[]);
+    let best = first; let bestQ = textQuality(first.lines);
+    for (const v of variants) {
+      const r = await pass(v);
+      text += '\n' + r.text;
+      const q = textQuality(r.lines);
+      if (q > bestQ) { best = r; bestQ = q; }
+    }
+    lines = best.lines; // Schriftgrößen nur innerhalb eines Durchgangs vergleichbar
+  }
   return { suggestions: suggestionsFromText(text, sideLabel), text, lines };
+}
+
+/** Anzahl sicher erkannter Wörter (mindestens 3 Buchstaben) – grobes Maß, ob ein Durchgang brauchbar war. */
+export function textQuality(lines: OcrLine[]): number {
+  let n = 0;
+  for (const l of lines) if (l.conf >= 60) for (const w of l.text.split(/\s+/)) if (/^[\p{L}]{3,}$/u.test(w)) n++;
+  return n;
+}
+
+/** Graustufen mit automatischem Kontrast: ganzes Bild und vergrößerter Mittelteil. */
+async function enhancedVariants(blob: Blob): Promise<HTMLCanvasElement[]> {
+  const bmp = await createImageBitmap(blob);
+  const make = (sx: number, sy: number, sw: number, sh: number, maxEdge: number) => {
+    const scale = Math.min(2, maxEdge / Math.max(sw, sh));
+    const c = document.createElement('canvas');
+    c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const img = ctx.getImageData(0, 0, c.width, c.height); const d = img.data;
+    const hist = new Uint32Array(256); const g = new Uint8ClampedArray(d.length / 4);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const v = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; g[j] = v; hist[g[j]]++; }
+    const cut = g.length * 0.01; let lo = 0, hi = 255, acc = 0;
+    for (; lo < 255 && (acc += hist[lo]) < cut; lo++);
+    acc = 0; for (; hi > 0 && (acc += hist[hi]) < cut; hi--);
+    const span = Math.max(1, hi - lo);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const v = ((g[j] - lo) * 255) / span; d[i] = d[i + 1] = d[i + 2] = v; }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  };
+  const W = bmp.width, H = bmp.height;
+  const out = [make(0, 0, W, H, 2000), make(W * 0.1, H * 0.15, W * 0.8, H * 0.8, 2400)];
+  bmp.close?.();
+  return out;
 }
