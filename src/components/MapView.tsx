@@ -107,8 +107,8 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
           <button type="button" aria-pressed={mode === 'herkunft'} onClick={() => { setMode('herkunft'); setSel(null); }}><Icon name="beer" size={18} />Bierherkunft</button>
         </div>
       </div>
-      <BierErinnerung onOpen={onOpen} />
       <div className="atlasGrid">
+        <div className="atlasLeft">
         <div className={`canvasWrap${full ? ' full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? 'Karte im Vollbild' : undefined}>
           {!mapErr && <div ref={el} id="map" role="region" aria-label={mode === 'trinkorte' ? 'Karte der Trinkorte' : 'Karte der Bierherkunft'} />}
           {mapErr && <p className="warn">{mapErr}</p>}
@@ -123,6 +123,8 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
               <ItemList items={sel.items} onOpen={(id) => { setFull(false); onOpen(id); }} />
             </div>
           )}
+        </div>
+          <BierErinnerung onOpen={onOpen} />
         </div>
         <div id="places" className="paper" aria-live="polite">
           {sel ? (

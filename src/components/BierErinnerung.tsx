@@ -39,17 +39,17 @@ export function BierErinnerung({ onOpen }: { onOpen(beerId: string): void }) {
       <div className="erinnerungkopf">
         <span><Icon name="sparkles" size={16} /> Weißt du noch?</span>
         <span className="erinnerungknoepfe">
-          {pool.length > 1 && <button type="button" className="round" onClick={anderes} aria-label="Anderes Bier zeigen" title="Anderes Bier"><Icon name="shuffle" size={18} /></button>}
+          {pool.length > 1 && <button type="button" className="round" onClick={anderes} aria-label="Anderes Bier zeigen" title="Anderes Bier"><Icon name="shuffle" size={16} /></button>}
           <button type="button" className="round" onClick={() => { setZu(true); try { sessionStorage.setItem('malzatlas.erinnerungZu', '1'); } catch { /* */ } }} aria-label="Erinnerung ausblenden" title="Ausblenden"><Icon name="close" size={18} /></button>
         </span>
       </div>
       <button type="button" className="erinnerungbild" onClick={() => onOpen(e.beer.id)} aria-label={`${name} öffnen`}>
         {url ? <img src={url} alt="" className={foto ? 'photo' : 'product'} /> : <span className="erinnerungleer"><Icon name="beer" size={40} /></span>}
         <span className="erinnerungchips">
-          <span className="chipx name"><Icon name="beer" size={15} />{name}</span>
-          {e.beer.style && <span className="chipx"><Icon name="tag" size={15} />{e.beer.style}</span>}
-          {ort && <span className="chipx"><Icon name="pin" size={15} />{ort}</span>}
-          {e.tasting.date && <span className="chipx"><Icon name="calendar" size={15} />{formatDateDe(e.tasting.date)}</span>}
+          <span className="chipx name"><Icon name="beer" size={13} />{name}</span>
+          {e.beer.style && <span className="chipx"><Icon name="tag" size={13} />{e.beer.style}</span>}
+          {ort && <span className="chipx"><Icon name="pin" size={13} />{ort}</span>}
+          {e.tasting.date && <span className="chipx"><Icon name="calendar" size={13} />{formatDateDe(e.tasting.date)}</span>}
         </span>
       </button>
     </aside>
