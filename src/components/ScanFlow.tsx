@@ -52,6 +52,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const [dupWarn, setDupWarn] = useState<string | null>(null);
   const [linkBeer, setLinkBeer] = useState<string | 'neu' | null>(draft.beerId ?? null);
   const [locNote, setLocNote] = useState('');
+  const [unerkannt, setUnerkannt] = useState(false);
   const [fassHit, setFassHit] = useState<{ hit: SearchHit | null; name: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const consentRef = useRef<((v: 'once' | 'always' | 'no') => void) | null>(null);
@@ -278,6 +279,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       upd(5, 'läuft');
       const rf = refineForm(form, lexiconFor(s.beers), ocrText, db);
       form = { ...rf.form, rawText: ocrText.trim().slice(0, 6000) || undefined };
+      setUnerkannt(!rf.match && (!form.name.trim() || form.meta.name?.source === 'texterkennung'));
       upd(5, 'fertig', rf.match ? `Erkannt als „${rf.match.name}“${rf.match.source === 'bierdatenbank' ? ' (Bierdatenbank)' : ''} – Angaben ergänzt, bitte prüfen` : rf.corrections.length ? `${rf.corrections.length} Schreibweise${rf.corrections.length > 1 ? 'n' : ''} korrigiert` : 'Kein bekanntes Bier gefunden – Angaben wie gelesen');
       d = { ...d, form, analysisPending: pending };
     } catch (e) {
@@ -297,6 +299,12 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   // ---------- Vom Fass: Bier per Suche gewählt (oder frei eingegeben)
   async function fassWahl(hit: SearchHit | null, freiName = '') {
     let form = mergePhotoMeta(draft.form, [draft.photoMeta?.front, draft.photoMeta?.back]);
+    // Angaben aus einem vorherigen (erfolglosen) Etikett-Scan verwerfen – die Auswahl gilt
+    const meta = { ...form.meta };
+    for (const k of ['name', 'brewery', 'variant', 'style', 'abvText', 'originCountry', 'barcode', 'volumeText']) if (!meta[k]?.touched) delete meta[k];
+    form = { ...form, meta, conflicts: (form.conflicts ?? []).filter((c) => c.field === 'date' || c.field === 'place'), candidates: undefined, image: undefined,
+      ...Object.fromEntries((['name', 'brewery', 'variant', 'style', 'abvText', 'originCountry', 'barcode', 'volumeText'] as const).filter((k) => !form.meta[k]?.touched).map((k) => [k, ''])) };
+    setUnerkannt(false);
     if (hit) {
       const ev = `ausgewählt aus ${hit.source === 'sammlung' ? 'deiner Sammlung' : hit.source === 'katalog' ? 'dem Malzatlas-Katalog' : hit.source === 'gemeinschaft' ? `der gemeinsamen Bierdatenbank (${hit.anzahl ?? 1} ${hit.anzahl === 1 ? 'Eintrag' : 'Einträge'})` : 'der Bierdatenbank (Open Food Facts, Wikidata)'}`;
       const sg: Suggestion[] = [];
@@ -381,7 +389,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     setLinkBeer((cur) => (cur === null || (cur !== 'neu' && !matches.some((m) => m.beer.id === cur)) ? (strong ? strong.beer.id : null) : cur));
   }, [matches.map((m) => m.beer.id).join(), isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'fass' || stage === 'fassfoto' ? 'Vom Fass' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
+  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'fass' || stage === 'fassfoto' ? 'Im Glas / vom Fass' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
   const closeReq = () => { if (stage === 'analyse') abortAll(); else if (hasContent && !isEdit) keepDraft(); else onClose(); };
 
   return (
@@ -407,7 +415,12 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       )}
       {(stage === 'quelle' || stage === 'fotos') && (
         <>
-          <p className="lead">Fotografiere die Etiketten möglichst gerade und ohne Spiegelungen. Ein Foto reicht zum Start – Malzatlas liest das Etikett und trägt bekannte Angaben selbst ein.</p>
+          <button type="button" className="glaswahl" onClick={() => setStage('fass')}>
+            <span className="glasicon"><Icon name="beer" size={26} /></span>
+            <span><b>Im Glas oder vom Fass?</b><small>Kein Etikett zur Hand – Bier einfach per Namen suchen, danach Glas fotografieren</small></span>
+            <Icon name="chevronRight" size={20} />
+          </button>
+          <p className="lead">Flasche oder Dose? Fotografiere die Etiketten möglichst gerade und ohne Spiegelungen. Ein Foto reicht zum Start – Malzatlas liest das Etikett und trägt bekannte Angaben selbst ein.</p>
           <div className="slots">
             {(['front', 'back'] as const).map((side) => (
               <PhotoSlot key={side} side={side} photo={draft.photos[side]} busy={busySide === side}
@@ -422,7 +435,6 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           </div>
           <div className="scanButtons">
             <button type="button" className="primary" disabled={!draft.photos.front && !draft.photos.back || !!busySide} onClick={() => runAnalysis()}><Icon name="scanText" size={19} />Etiketten lesen</button>
-            <button type="button" className="soft fassbtn" onClick={() => setStage('fass')}><Icon name="beer" size={17} />Vom Fass</button>
             <button type="button" className="soft" onClick={() => { setDraft((d) => (d.photos.front || d.photos.back ? d : { ...d, source: 'manuell' })); setStage('pruefen'); }}><Icon name="edit" size={17} />Manuell eintragen</button>
           </div>
           <div className="privacy"><Icon name="shield" size={17} />{isArtifact ? 'Fotos bleiben privat in deinem Claude-Konto. Claude liest sie erst nach deiner Freigabe.' : 'Bilder und Texterkennung bleiben auf diesem Gerät.'}</div>
@@ -456,6 +468,16 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
         </div>
       )}
 
+      {stage === 'pruefen' && unerkannt && !isEdit && (
+        <button type="button" className="glaswahl hinweis" onClick={() => setStage('fass')}>
+          <span className="glasicon"><Icon name="beer" size={24} /></span>
+          <span><b>Bier nicht erkannt? Im Glas oder vom Fass?</b><small>Suche das Bier per Namen – dein Foto bleibt als Glasfoto erhalten.</small></span>
+          <Icon name="chevronRight" size={20} />
+        </button>
+      )}
+      {stage === 'pruefen' && !unerkannt && !isEdit && !draft.beerId && (
+        <button type="button" className="linkbtn falschesbier" onClick={() => setStage('fass')}><Icon name="search" size={16} />Falsches Bier erkannt? Per Namen suchen</button>
+      )}
       {stage === 'pruefen' && (
         <Review
           form={draft.form} setForm={setForm} photos={draft.photos} isEdit={isEdit}

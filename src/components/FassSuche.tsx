@@ -18,7 +18,7 @@ export function FassSuche({ onPick, onFree, onBack }: { onPick(h: SearchHit): vo
   const frei = q.trim();
   return (
     <div className="fass">
-      <p className="lead">Welches Bier trinkst du? Tippe die ersten Buchstaben, zum Beispiel „Augus“ oder „Gutt“. Gebinde wird auf „Fass“ gesetzt.</p>
+      <p className="lead">Welches Bier trinkst du? Tippe die ersten Buchstaben, zum Beispiel „Augus“ oder „Gutt“. Gebinde wird auf „Fassbier“ gesetzt – das kannst du danach ändern.</p>
       <label className="block">Biername oder Brauerei
         <input ref={ref} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="z. B. Augustiner Helles" autoComplete="off" enterKeyHint="search"
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (hits[0]) onPick(hits[0]); else if (frei) onFree(frei); } }} />

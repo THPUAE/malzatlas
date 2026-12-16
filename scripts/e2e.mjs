@@ -328,7 +328,9 @@ await page.evaluate(() => localStorage.removeItem('malzatlas.ki'));
 // ---- Vom Fass: Bier per Suche wählen
 await page.goto(BASE + '#sammlung');
 await openScan();
-await page.getByRole('button', { name: 'Vom Fass' }).click();
+ok('Im Glas / vom Fass ist oben im Scan-Fenster deutlich sichtbar', await page.getByRole('button', { name: /Im Glas oder vom Fass/ }).isVisible());
+await page.screenshot({ path: `${SHOTS}/15a-scan-start.png` });
+await page.getByRole('button', { name: /Im Glas oder vom Fass/ }).click();
 const fassIn = page.getByLabel('Biername oder Brauerei');
 await fassIn.fill('duv');
 await page.locator('.fasshits button').first().waitFor({ timeout: 10000 });
@@ -356,6 +358,25 @@ const geb = await field('Gebinde').locator('select').inputValue().catch(() => '?
 ok('Vom Fass: Auswahl füllt Name und Brauerei, Gebinde = Fass', /Rothaus/.test(fassName) && (await field('Brauerei').locator('input').inputValue()).length > 0 && geb === 'fass', `${fassName} / ${geb}`);
 await page.screenshot({ path: `${SHOTS}/16-vom-fass-pruefen.png` });
 await page.getByRole('button', { name: 'Verwerfen' }).click();
+
+// ---- Glasfoto ohne Etikett: Hinweis führt zur Suche, Foto bleibt
+await page.goto(BASE + '#sammlung');
+await openScan();
+await gallery(['glas-ohne-etikett.jpg']);
+await analyse();
+const hinweis = page.getByRole('button', { name: /Bier nicht erkannt\? Im Glas oder vom Fass/ });
+ok('Nicht erkanntes Glasfoto: Hinweis auf die Suche erscheint', await hinweis.isVisible().catch(() => false));
+await page.screenshot({ path: `${SHOTS}/15c-nicht-erkannt.png` });
+if (await hinweis.count()) {
+  await hinweis.click();
+  await page.getByLabel('Biername oder Brauerei').fill('tripel karm');
+  await page.locator('.fasshits button').first().click({ timeout: 15000 });
+  ok('Glasfoto bleibt nach der Suche erhalten', (await page.locator('.slots.one .shot img').count()) === 1);
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await page.locator('form.review').waitFor();
+  ok('Suche ersetzt den falsch gelesenen Namen', /Tripel Karmeliet/.test(await field('Biername').locator('input').inputValue()), await field('Biername').locator('input').inputValue());
+  await page.getByRole('button', { name: 'Verwerfen' }).click();
+}
 
 // ---- Profilbild
 await page.goto(BASE + '#profil');

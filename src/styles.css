@@ -552,3 +552,11 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .fassfoto .lead { margin-bottom: 12px; }
 .fassquelle.gemeinschaft { background: #d9ead9; }
 .teilen { margin-top: 14px; }
+.glaswahl { width: 100%; justify-content: flex-start; text-align: left; gap: 14px; padding: 14px 16px; margin: 0 0 16px; border-radius: 16px; background: #fff5dc; border: 2px solid var(--gold); color: var(--green); min-height: 72px; }
+.glaswahl > span:nth-child(2) { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.glaswahl b { font-size: 1.05rem; color: var(--deep); }
+.glaswahl small { font-size: .85rem; font-weight: 500; color: #4d5f55; line-height: 1.4; }
+.glasicon { width: 46px; height: 46px; border-radius: 50%; background: var(--gold); color: var(--deep); display: grid; place-items: center; flex: none; }
+.glaswahl:hover { background: #ffefc4; }
+.glaswahl.hinweis { margin-bottom: 18px; }
+.falschesbier { margin: -4px 0 10px; }
