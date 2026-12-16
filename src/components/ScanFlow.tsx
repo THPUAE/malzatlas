@@ -23,7 +23,7 @@ import { abvToText } from '../lib/parse';
 import { FassSuche } from './FassSuche';
 import type { SearchHit } from '../lib/beersearch';
 
-type Stage = 'quelle' | 'fotos' | 'analyse' | 'pruefen' | 'fass';
+type Stage = 'quelle' | 'fotos' | 'analyse' | 'pruefen' | 'fass' | 'fassfoto';
 const SIDE_LABEL: Record<PhotoSide, string> = { front: 'Vorderseite', back: 'Rückseite' };
 const CONSENT_KEY = 'malzatlas.aiConsent';
 const getConsent = () => { try { return localStorage.getItem(CONSENT_KEY) ?? ''; } catch { return ''; } };
@@ -51,6 +51,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const [dupWarn, setDupWarn] = useState<string | null>(null);
   const [linkBeer, setLinkBeer] = useState<string | 'neu' | null>(draft.beerId ?? null);
   const [locNote, setLocNote] = useState('');
+  const [fassHit, setFassHit] = useState<{ hit: SearchHit | null; name: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const consentRef = useRef<((v: 'once' | 'always' | 'no') => void) | null>(null);
   const abortAll = () => { abortRef.current?.abort(); consentRef.current?.('no'); };
@@ -377,7 +378,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     setLinkBeer((cur) => (cur === null || (cur !== 'neu' && !matches.some((m) => m.beer.id === cur)) ? (strong ? strong.beer.id : null) : cur));
   }, [matches.map((m) => m.beer.id).join(), isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'fass' ? 'Vom Fass' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
+  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'fass' || stage === 'fassfoto' ? 'Vom Fass' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
   const closeReq = () => { if (stage === 'analyse') abortAll(); else if (hasContent && !isEdit) keepDraft(); else onClose(); };
 
   return (
@@ -385,7 +386,22 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       <input ref={fileRefs.kamera} type="file" accept={ACCEPTED} capture="environment" hidden onChange={(e) => { onFiles('kamera', e.target.files); e.target.value = ''; }} />
       <input ref={fileRefs.galerie} type="file" accept={ACCEPTED} multiple hidden onChange={(e) => { onFiles('galerie', e.target.files); e.target.value = ''; }} />
 
-      {stage === 'fass' && <FassSuche onPick={(h) => { void fassWahl(h); }} onFree={(n) => { void fassWahl(null, n); }} onBack={() => setStage('fotos')} />}
+      {stage === 'fass' && <FassSuche onPick={(h) => { setFassHit({ hit: h, name: h.name }); setStage('fassfoto'); }} onFree={(n) => { setFassHit({ hit: null, name: n }); setStage('fassfoto'); }} onBack={() => setStage('fotos')} />}
+      {stage === 'fassfoto' && fassHit && (
+        <div className="fassfoto">
+          <div className="fassgewaehlt"><Icon name="beer" size={20} /><span><b>{fassHit.name}</b>{fassHit.hit && <small>{[fassHit.hit.brewery, fassHit.hit.style].filter(Boolean).join(' · ')}</small>}</span>
+            <button type="button" className="linkbtn" onClick={() => setStage('fass')}>Ändern</button></div>
+          <p className="lead">Möchtest du dein Glas fotografieren? Mach ein Foto oder wähle eins aus deiner Mediathek.</p>
+          <div className="slots one">
+            <PhotoSlot side="front" label="Dein Glas" photo={draft.photos.front} busy={busySide === 'front'}
+              onCamera={() => pick('front', 'kamera')} onGallery={() => pick('front', 'galerie')} onRotate={() => rotate('front')} onRemove={() => removePhoto('front')} />
+          </div>
+          {photoErr && <p className="warn" role="alert">{photoErr}</p>}
+          <div className="scanButtons">
+            <button type="button" className="primary" disabled={!!busySide} onClick={() => { void fassWahl(fassHit.hit, fassHit.hit ? '' : fassHit.name); }}><Icon name="check" size={19} />{draft.photos.front ? 'Weiter' : 'Ohne Foto weiter'}</button>
+          </div>
+        </div>
+      )}
       {(stage === 'quelle' || stage === 'fotos') && (
         <>
           <p className="lead">Fotografiere die Etiketten möglichst gerade und ohne Spiegelungen. Ein Foto reicht zum Start – Malzatlas liest das Etikett und trägt bekannte Angaben selbst ein.</p>
@@ -452,18 +468,19 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   );
 }
 
-function PhotoSlot({ side, photo, busy, onCamera, onGallery, onRotate, onRemove }: { side: PhotoSide; photo?: PhotoRef; busy: boolean; onCamera(): void; onGallery(): void; onRotate(): void; onRemove(): void }) {
+function PhotoSlot({ side, label, photo, busy, onCamera, onGallery, onRotate, onRemove }: { side: PhotoSide; label?: string; photo?: PhotoRef; busy: boolean; onCamera(): void; onGallery(): void; onRotate(): void; onRemove(): void }) {
   const url = usePhoto(photo ? photo.id + ':t' : undefined);
+  const L = label ?? SIDE_LABEL[side];
   return (
     <section className="slot">
-      <h3>{SIDE_LABEL[side]}</h3>
+      <h3>{L}</h3>
       <div className="shot">
-        {busy ? <span className="spinner" aria-label="Foto wird verarbeitet" /> : url ? <img src={url} alt={SIDE_LABEL[side]} /> : <Icon name={side === 'front' ? 'scan' : 'barcode'} size={37} />}
-        {photo && !busy && <button type="button" className="round removeshot" onClick={onRemove} aria-label={`${SIDE_LABEL[side]} entfernen`}><Icon name="close" size={17} /></button>}
-        {photo && !busy && <button type="button" className="round turnshot" onClick={onRotate} aria-label={`${SIDE_LABEL[side]} drehen`}><Icon name="rotate" size={17} /></button>}
+        {busy ? <span className="spinner" aria-label="Foto wird verarbeitet" /> : url ? <img src={url} alt={L} /> : <Icon name={side === 'front' ? 'scan' : 'barcode'} size={37} />}
+        {photo && !busy && <button type="button" className="round removeshot" onClick={onRemove} aria-label={`${L} entfernen`}><Icon name="close" size={17} /></button>}
+        {photo && !busy && <button type="button" className="round turnshot" onClick={onRotate} aria-label={`${L} drehen`}><Icon name="rotate" size={17} /></button>}
       </div>
-      <button type="button" className="primary" onClick={onCamera} aria-label={`${SIDE_LABEL[side]}: Kamera`} disabled={busy}><Icon name="camera" size={18} />Kamera</button>
-      <button type="button" className="soft" onClick={onGallery} aria-label={`${SIDE_LABEL[side]}: ${photo ? 'ersetzen aus Galerie' : 'aus Galerie'}`} disabled={busy}><Icon name="image" size={18} />Galerie</button>
+      <button type="button" className="primary" onClick={onCamera} aria-label={`${L}: Kamera`} disabled={busy}><Icon name="camera" size={18} />Kamera</button>
+      <button type="button" className="soft" onClick={onGallery} aria-label={`${L}: ${photo ? 'ersetzen aus Galerie' : 'aus Galerie'}`} disabled={busy}><Icon name="image" size={18} />Galerie</button>
     </section>
   );
 }

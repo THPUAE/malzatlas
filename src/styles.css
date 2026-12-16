@@ -544,3 +544,9 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .fassquelle.sammlung { background: var(--gold); color: #10382e; }
 .fass .actions { align-items: center; }
 .scanButtons .fassbtn { background: var(--paper); border: 1px solid var(--line); }
+.slots.one { grid-template-columns: minmax(0, 340px); justify-content: center; margin-bottom: 16px; }
+.fassgewaehlt { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); margin-bottom: 14px; color: var(--green); }
+.fassgewaehlt > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fassgewaehlt b { color: var(--ink); }
+.fassgewaehlt small { color: var(--hint); font-size: .82rem; }
+.fassfoto .lead { margin-bottom: 12px; }
