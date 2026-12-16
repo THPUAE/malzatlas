@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#123F33"/>
+  <circle cx="256" cy="268" r="196" fill="#1B5444"/>
+  <g stroke="#2A1B0E" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Henkel -->
+    <path d="M352 214c62-6 86 28 82 74-4 50-40 78-92 70" fill="none" stroke-width="40"/>
+    <path d="M352 214c62-6 86 28 82 74-4 50-40 78-92 70" fill="none" stroke="#F5C451" stroke-width="16"/>
+    <!-- Krug -->
+    <path d="M128 190 L142 410 Q146 442 178 442 L318 442 Q350 442 354 410 L368 190 Z" fill="#FFBF4B"/>
+    <!-- Glanz und Bläschen -->
+    <path d="M162 230 L172 400" stroke="#FFE7A8" stroke-width="16" fill="none"/>
+    <circle cx="318" cy="392" r="9" fill="#FFE7A8" stroke="none"/>
+    <circle cx="300" cy="420" r="6" fill="#FFE7A8" stroke="none"/>
+    <circle cx="332" cy="352" r="6" fill="#FFE7A8" stroke="none"/>
+    <!-- Schaumkrone mit Tropfen -->
+    <path d="M112 198 C 92 160 120 118 162 128 C 170 88 226 76 252 106 C 278 74 336 84 344 126 C 386 116 410 160 386 196 C 380 210 368 214 360 210 L 360 246 C 360 266 334 266 334 246 L 334 214 L 236 214 L 236 236 C 236 254 212 254 212 236 L 212 214 L 128 214 C 118 214 114 206 112 198 Z" fill="#FAF9F5"/>
+    <!-- Gesicht -->
+    <circle cx="210" cy="300" r="15" fill="#2A1B0E" stroke="none"/>
+    <circle cx="288" cy="300" r="15" fill="#2A1B0E" stroke="none"/>
+    <circle cx="215" cy="294" r="5" fill="#fff" stroke="none"/>
+    <circle cx="293" cy="294" r="5" fill="#fff" stroke="none"/>
+    <path d="M214 348 Q249 384 284 348" fill="none" stroke-width="12"/>
+    <ellipse cx="182" cy="340" rx="18" ry="11" fill="#F08A5D" stroke="none" opacity=".75"/>
+    <ellipse cx="316" cy="340" rx="18" ry="11" fill="#F08A5D" stroke="none" opacity=".75"/>
+  </g>
+</svg>

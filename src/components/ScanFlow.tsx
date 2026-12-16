@@ -1,0 +1,431 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore, usePhoto } from '../store';
+import type { Container, Draft, PhotoMeta, PhotoRef, PhotoSide, ReviewForm, Suggestion } from '../types';
+import { Icon, Modal } from './ui';
+import { Review } from './Review';
+import { emptyForm, applySuggestions } from '../lib/fields';
+import { mergePhotoMeta } from '../lib/merge';
+import { readPhotoMeta } from '../lib/exif';
+import { ACCEPTED, decodeAny, render, sha256, ImageFormatError } from '../lib/image';
+import { newId, nowIso } from '../lib/ids';
+import { todayLocal, timeLocal } from '../lib/dates';
+import { cityToPlace, loadCities, reverseGeocode } from '../lib/geo';
+import { detectBarcode } from '../services/barcode';
+import { analysisAvailability, analyzeImages } from '../services/analysis';
+import { lookupBarcode } from '../services/catalog';
+import { loadBeerDb, lookupDbBarcode, countryFromBarcode } from '../services/beerdb';
+import { recognizeText, ocrEnabled, ocrAvailable, nameFromLines } from '../services/ocr';
+import { lexiconFor } from '../lib/lexicon';
+import { refineForm } from '../lib/refine';
+import { canGeolocate, isArtifact, locateOnce } from '../services/platform';
+import { buildRecords, duplicateHint, formFromRecords, findMatches } from '../lib/collection';
+import { abvToText } from '../lib/parse';
+
+type Stage = 'quelle' | 'fotos' | 'analyse' | 'pruefen';
+const SIDE_LABEL: Record<PhotoSide, string> = { front: 'Vorderseite', back: 'Rückseite' };
+const CONSENT_KEY = 'malzatlas.aiConsent';
+const getConsent = () => { try { return localStorage.getItem(CONSENT_KEY) ?? ''; } catch { return ''; } };
+
+interface Step { label: string; state: 'wartet' | 'läuft' | 'fertig' | 'übersprungen' | 'fehler'; note?: string }
+
+export interface ScanInit { draft?: Draft; beerId?: string; editTastingId?: string; source?: Draft['source'] }
+
+export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose(): void; onSaved(beerId: string): void }) {
+  const s = useStore();
+  const editT = init.editTastingId ? s.tastings.find((t) => t.id === init.editTastingId) : undefined;
+  const editB = editT ? s.beers.find((b) => b.id === editT.beerId) : undefined;
+  const retasteB = init.beerId ? s.beers.find((b) => b.id === init.beerId) : undefined;
+  const [draft, setDraft] = useState<Draft>(() => {
+    if (init.draft) return init.draft;
+    const form = editB ? formFromRecords(editB, editT) : retasteB ? formFromRecords(retasteB) : emptyForm();
+    return { id: editT ? editT.id : newId('d'), createdAt: nowIso(), updatedAt: nowIso(), source: init.source ?? 'galerie', photos: editT ? { ...editT.photos } : {}, photoMeta: {}, form, beerId: editB?.id ?? retasteB?.id };
+  });
+  const [stage, setStage] = useState<Stage>(init.draft ? 'pruefen' : editT ? 'pruefen' : init.source === 'manuell' ? 'pruefen' : 'fotos');
+  const [busySide, setBusySide] = useState<PhotoSide | null>(null);
+  const [photoErr, setPhotoErr] = useState('');
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [consentAsk, setConsentAsk] = useState<null | { provider: string; resolve(v: 'once' | 'always' | 'no'): void }>(null);
+  const [saving, setSaving] = useState(false);
+  const [dupWarn, setDupWarn] = useState<string | null>(null);
+  const [linkBeer, setLinkBeer] = useState<string | 'neu' | null>(draft.beerId ?? null);
+  const [locNote, setLocNote] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
+  const consentRef = useRef<((v: 'once' | 'always' | 'no') => void) | null>(null);
+  const abortAll = () => { abortRef.current?.abort(); consentRef.current?.('no'); };
+  const savedRef = useRef(false);
+  /** GPS-Rohdaten nur im Arbeitsspeicher. */
+  const gpsRef = useRef<Partial<Record<PhotoSide, PhotoMeta['gps']>>>({});
+  const fileRefs = { kamera: useRef<HTMLInputElement>(null), galerie: useRef<HTMLInputElement>(null) };
+  const pendingSide = useRef<PhotoSide>('front');
+  const isEdit = !!editT;
+
+  const setForm = (f: ReviewForm | ((f: ReviewForm) => ReviewForm)) => setDraft((d) => ({ ...d, form: typeof f === 'function' ? f(d.form) : f, updatedAt: nowIso() }));
+  const hasContent = !!(draft.photos.front || draft.photos.back || draft.form.name.trim());
+
+  // ---------- Fotos
+  async function addPhoto(side: PhotoSide, file: File, origin: 'kamera' | 'galerie') {
+    setBusySide(side); setPhotoErr('');
+    try {
+      // 1) Original-Metadaten lesen, bevor irgendetwas verkleinert wird
+      const meta = await readPhotoMeta(file, origin);
+      if (origin === 'kamera') {
+        const today = todayLocal();
+        if (meta.date && meta.date !== today) meta.origin = 'galerie'; // in der Kameraauswahl wurde ein älteres Foto gewählt
+        else { meta.date = today; meta.time = timeLocal(); }
+      }
+      const hash = await sha256(file);
+      // 2) Ausrichten (EXIF-Orientation) und erst danach verkleinerte Kopien ohne Metadaten erzeugen
+      const bmp = await decodeAny(file);
+      const full = await render(bmp, isArtifact ? 1280 : 1800, 0, 0.85, isArtifact ? 170_000 : undefined);
+      const thumb = await render(bmp, 480, 0, 0.8);
+      const id = newId('p');
+      await s.putPhoto(id, full.blob);
+      await s.putPhoto(id + ':t', thumb.blob);
+      const old = draft.photos[side];
+      gpsRef.current[side] = meta.gps;
+      const { gps: _g, ...safeMeta } = meta; // eslint-disable-line @typescript-eslint/no-unused-vars
+      setDraft((d) => ({ ...d, photos: { ...d.photos, [side]: { id, w: full.w, h: full.h, hash } as PhotoRef }, photoMeta: { ...d.photoMeta, [side]: safeMeta }, updatedAt: nowIso() }));
+      if (old && !isEdit) { s.repo?.deletePhoto(old.id); s.repo?.deletePhoto(old.id + ':t'); }
+    } catch (e) {
+      setPhotoErr(e instanceof ImageFormatError ? e.message : `Das Foto konnte nicht verarbeitet werden. ${(e as Error).message ?? ''} Alternativ: als JPEG wählen oder manuell eintragen.`);
+    } finally { setBusySide(null); }
+  }
+  function pick(side: PhotoSide, origin: 'kamera' | 'galerie') { pendingSide.current = side; setDraft((d) => (d.photos.front || d.photos.back ? d : { ...d, source: origin })); fileRefs[origin].current?.click(); }
+  async function onFiles(origin: 'kamera' | 'galerie', files: FileList | null) {
+    if (!files?.length) return; // abgebrochene Auswahl: nichts passiert, nichts geht verloren
+    const list = Array.from(files).slice(0, 2);
+    const first = pendingSide.current;
+    await addPhoto(first, list[0], origin);
+    if (list[1]) await addPhoto(first === 'front' ? 'back' : 'front', list[1], origin);
+  }
+  function swap() {
+    setDraft((d) => ({ ...d, photos: { front: d.photos.back, back: d.photos.front }, photoMeta: { front: d.photoMeta.back, back: d.photoMeta.front } }));
+    gpsRef.current = { front: gpsRef.current.back, back: gpsRef.current.front };
+  }
+  async function rotate(side: PhotoSide) {
+    const p = draft.photos[side]; if (!p) return;
+    setBusySide(side);
+    try {
+      const blob = await s.getPhoto(p.id); if (!blob) return;
+      const bmp = await decodeAny(blob);
+      const full = await render(bmp, 4000, 90, 0.9, isArtifact ? 170_000 : undefined);
+      const thumb = await render(bmp, 480, 90, 0.8);
+      const id = newId('p');
+      await s.putPhoto(id, full.blob); await s.putPhoto(id + ':t', thumb.blob);
+      setDraft((d) => ({ ...d, photos: { ...d.photos, [side]: { ...p, id, w: full.w, h: full.h } } }));
+    } finally { setBusySide(null); }
+  }
+  function removePhoto(side: PhotoSide) {
+    setDraft((d) => { const ph = { ...d.photos }; delete ph[side]; const pm = { ...d.photoMeta }; delete pm[side]; return { ...d, photos: ph, photoMeta: pm }; });
+    delete gpsRef.current[side];
+  }
+
+  // ---------- Analyse
+  const upd = (i: number, st: Step['state'], note?: string) => setSteps((l) => l.map((x, j) => (j === i ? { ...x, state: st, note: note ?? x.note } : x)));
+
+  async function runAnalysis(withNetwork = true) {
+    const ac = new AbortController(); abortRef.current = ac;
+    const avail = await analysisAvailability();
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const useOcr = ocrAvailable() && ocrEnabled();
+    const dbP = loadBeerDb(); // Bierdatenbank parallel laden
+    let ocrText = '';
+    const plan: Step[] = [
+      { label: 'Aufnahmedaten werden gelesen', state: 'wartet' },
+      { label: 'Ort wird ermittelt', state: 'wartet' },
+      { label: 'Barcode wird gesucht', state: 'wartet' },
+      { label: 'Etikett wird gelesen', state: 'wartet' },
+      { label: 'Katalog wird abgefragt', state: 'wartet' },
+      { label: 'Schreibweise wird abgeglichen', state: 'wartet' },
+    ];
+    setSteps(plan); setStage('analyse');
+    let d = draft;
+    let form = d.form;
+    const metas: Partial<Record<PhotoSide, PhotoMeta>> = { ...d.photoMeta };
+    let pending = false;
+    const check = () => { if (ac.signal.aborted) throw new DOMException('Abgebrochen', 'AbortError'); };
+    try {
+      // 1 Datum
+      upd(0, 'läuft');
+      const sidesWithMeta = (['front', 'back'] as const).filter((x) => metas[x]);
+      upd(0, 'fertig', sidesWithMeta.some((x) => metas[x]?.date) ? undefined : 'Kein Aufnahmedatum im Foto – bitte „Datum wählen“.');
+      check();
+      // 2 Ort
+      upd(1, 'läuft');
+      const gpsSides = (['front', 'back'] as const).filter((x) => gpsRef.current[x]);
+      const camera = sidesWithMeta.some((x) => metas[x]?.origin === 'kamera');
+      if (gpsSides.length) {
+        try {
+          const cities = await loadCities();
+          for (const side of gpsSides) {
+            const g = gpsRef.current[side]!;
+            const c = reverseGeocode(cities, g.lat, g.lon);
+            metas[side] = { ...metas[side]!, place: c ? cityToPlace(c, 'gps-foto') : undefined };
+          }
+          upd(1, 'fertig', 'Fotoort als Vorschlag übernommen');
+        } catch { upd(1, 'fehler', 'Ortsliste nicht erreichbar – bitte „Stadt suchen“.'); }
+      } else if (camera && canGeolocate() && !form.meta.place?.touched) {
+        try {
+          const pos = await locateOnce();
+          if (pos.accuracy > 3000) upd(1, 'fehler', 'Standort zu ungenau – bitte Stadt wählen.');
+          else {
+            const cities = await loadCities();
+            const c = reverseGeocode(cities, pos.lat, pos.lon);
+            const side = sidesWithMeta.find((x) => metas[x]?.origin === 'kamera')!;
+            if (c) { metas[side] = { ...metas[side]!, place: cityToPlace(c, 'gerät') }; upd(1, 'fertig', 'Einmalige Standortabfrage'); }
+            else upd(1, 'fehler', 'Keine Stadt in der Nähe gefunden – bitte Stadt wählen.');
+          }
+        } catch (e) { upd(1, 'übersprungen', `${(e as Error).message} Du kannst die Stadt selbst wählen.`); setLocNote((e as Error).message); }
+      } else {
+        upd(1, 'übersprungen', camera && isArtifact ? 'Standort ist in der Claude-Vorschau gesperrt – bitte Stadt wählen.' : 'Keine Ortsdaten im Foto – bitte „Stadt suchen“.');
+      }
+      gpsRef.current = {}; // genaue Positionen werden verworfen
+      form = mergePhotoMeta(form, [metas.front, metas.back]);
+      d = { ...d, photoMeta: metas, form };
+      setDraft(d);
+      check();
+      // 3 Barcode
+      upd(2, 'läuft');
+      const sugg: Suggestion[] = [];
+      let code: string | null = null;
+      for (const side of ['back', 'front'] as const) {
+        const p = d.photos[side]; if (!p || code) continue;
+        const blob = await s.getPhoto(p.id);
+        if (blob) code = await detectBarcode(blob);
+      }
+      if (code) {
+        sugg.push({ field: 'barcode', value: code, source: 'barcode', evidence: 'Barcode mit gültiger Prüfziffer im Foto' });
+        const known = s.beers.find((b) => b.barcodes.includes(code!));
+        if (known) {
+          for (const [field, value] of [['name', known.name], ['brewery', known.brewery], ['variant', known.variant], ['style', known.style], ['originCountry', known.originCountry], ['abvText', abvToText(known.abv)]] as const) {
+            if (value) sugg.push({ field, value, source: 'sammlung', evidence: `aus deinem Eintrag „${known.name}“ (gleicher Barcode)` });
+          }
+        }
+        upd(2, 'fertig', code);
+      } else upd(2, 'fertig', 'Kein lesbarer Barcode');
+      form = applySuggestions(form, sugg); d = { ...d, form }; setDraft(d);
+      check();
+      // 4 Etikett
+      upd(3, 'läuft');
+      const imgs: Blob[] = [];
+      for (const side of ['front', 'back'] as const) { const p = d.photos[side]; if (p) { const b = await s.getPhoto(p.id); if (b) imgs.push(b); } }
+      let read = false;
+      if (!imgs.length) upd(3, 'übersprungen', 'Kein Foto');
+      else {
+        if (useOcr) {
+          try {
+            const nameSide = d.photos.front ? 'front' : 'back';
+            for (const side of ['front', 'back'] as const) {
+              const p = d.photos[side]; if (!p) continue;
+              const b = await s.getPhoto(p.id); if (!b) continue;
+              upd(3, 'läuft', `Texterkennung auf dem Gerät: ${SIDE_LABEL[side]}`);
+              const r = await recognizeText(b, SIDE_LABEL[side], ac.signal);
+              ocrText += r.text + '\n';
+              if (side === nameSide) { const nm = nameFromLines(r.lines); if (nm) r.suggestions.unshift({ field: 'name', value: nm, source: 'texterkennung', evidence: `größte Schrift auf der ${SIDE_LABEL[side]}`, uncertain: true }); }
+              form = applySuggestions(form, r.suggestions);
+            }
+            d = { ...d, form }; setDraft(d); read = true;
+          } catch (e) { if ((e as Error).name === 'AbortError') throw e; upd(3, 'läuft', 'Texterkennung nicht verfügbar'); }
+        }
+        check();
+        if (avail.available && withNetwork) {
+          if (!online) { pending = true; upd(3, 'übersprungen', 'Offline – Analyse später nachholen'); }
+          else {
+            let c = getConsent();
+            if (c !== 'always' && c !== 'never') {
+              c = await new Promise<string>((resolve) => { const r = (v: 'once' | 'always' | 'no') => { consentRef.current = null; setConsentAsk(null); if (v === 'always') { try { localStorage.setItem(CONSENT_KEY, 'always'); } catch { /* */ } } resolve(v === 'no' ? 'never-once' : 'yes'); }; consentRef.current = r; setConsentAsk({ provider: avail.provider, resolve: r }); });
+            }
+            check();
+            if (c === 'yes' || c === 'always') {
+              const res = await analyzeImages(imgs, ac.signal);
+              form = applySuggestions(form, res.suggestions);
+              if (res.candidates.length > 1) form = { ...form, candidates: res.candidates };
+              d = { ...d, form }; setDraft(d); read = true;
+              upd(3, 'fertig', res.note ? `Claude: ${res.note}` : 'Claude-Bildanalyse');
+            } else upd(3, read ? 'fertig' : 'übersprungen', read ? 'Lokale Texterkennung' : 'Nur lokale Auswertung gewählt');
+          }
+        } else {
+          upd(3, read ? 'fertig' : 'übersprungen', read ? 'Lokale Texterkennung' : avail.reason ?? 'Keine Texterkennung eingerichtet – bitte Felder selbst ausfüllen.');
+        }
+      }
+      check();
+      // 5 Katalog
+      upd(4, 'läuft');
+      const bc = form.barcode;
+      const db = await dbP;
+      const hit = bc && db ? lookupDbBarcode(db, bc) : undefined;
+      if (hit) {
+        const ev = `Barcode ${bc} in der Bierdatenbank (Open Food Facts)`;
+        const dsug: Suggestion[] = [];
+        const put = (field: Suggestion['field'], value: string | undefined, uncertain = true) => { if (value) dsug.push({ field, value, source: 'bierdatenbank', evidence: ev, uncertain }); };
+        put('name', hit.name, false); put('brewery', hit.brewery); put('style', hit.style);
+        put('originCountry', hit.country || undefined);
+        if (!hit.country) { const cc = countryFromBarcode(bc!); if (cc) dsug.push({ field: 'originCountry', value: cc, source: 'bierdatenbank', evidence: `Ländercode im Barcode ${bc} (GS1) – zeigt das Land des Herstellers, bitte prüfen`, uncertain: true }); }
+        if (hit.abv !== undefined) put('abvText', `${String(hit.abv).replace('.', ',')} % vol.`);
+        if (hit.ml) put('volumeText', `${hit.ml} ml`);
+        form = applySuggestions(form, dsug);
+        upd(4, 'fertig', `„${hit.name}“ in der Bierdatenbank gefunden – bitte prüfen`);
+      } else if (bc && online) {
+        try { const r = await lookupBarcode(bc, ac.signal); form = applySuggestions(form, r); upd(4, r.length ? 'fertig' : 'übersprungen', r.length ? 'Open Food Facts (ODbL) – bitte prüfen' : 'Barcode nicht in der Bierdatenbank'); }
+        catch (e) { if ((e as Error).name === 'AbortError') throw e; upd(4, 'fehler', 'Katalog nicht erreichbar'); }
+      } else upd(4, bc ? 'übersprungen' : 'fertig', bc ? 'Barcode nicht in der Bierdatenbank' : db ? `Bierdatenbank bereit (${db.byCode.size.toLocaleString('de-DE')} Biere) – Suche über den Namen` : 'Ohne Barcode keine Katalogabfrage');
+      check();
+      // 6 Schreibweise & bekannte Biere
+      upd(5, 'läuft');
+      const rf = refineForm(form, lexiconFor(s.beers), ocrText, db);
+      form = { ...rf.form, rawText: ocrText.trim().slice(0, 6000) || undefined };
+      upd(5, 'fertig', rf.match ? `Erkannt als „${rf.match.name}“${rf.match.source === 'bierdatenbank' ? ' (Bierdatenbank)' : ''} – Angaben ergänzt, bitte prüfen` : rf.corrections.length ? `${rf.corrections.length} Schreibweise${rf.corrections.length > 1 ? 'n' : ''} korrigiert` : 'Kein bekanntes Bier gefunden – Angaben wie gelesen');
+      d = { ...d, form, analysisPending: pending };
+    } catch (e) {
+      const aborted = (e as Error).name === 'AbortError';
+      setSteps((l) => l.map((x) => (x.state === 'läuft' || x.state === 'wartet' ? { ...x, state: aborted ? 'übersprungen' : x.state === 'läuft' ? 'fehler' : 'übersprungen', note: aborted ? 'abgebrochen' : x.state === 'läuft' ? (e as Error).message : x.note } : x)));
+      d = { ...d, form: mergePhotoMeta(form, [metas.front, metas.back]) };
+      gpsRef.current = {};
+    }
+    abortRef.current = null;
+    setDraft(d);
+    if (!isEdit) await s.saveDraft({ ...d, updatedAt: nowIso() }).catch(() => undefined);
+    setStage('pruefen');
+  }
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  // ---------- Speichern
+  async function save(force = false) {
+    if (saving || savedRef.current) return; // Doppeltippen erzeugt keinen zweiten Eintrag
+    const f = draft.form;
+    if (!f.name.trim()) return;
+    const coll = { beers: s.beers, tastings: s.tastings.filter((t) => t.id !== (editT?.id ?? '')) };
+    const existingBeer = isEdit ? editB : linkBeer && linkBeer !== 'neu' ? s.beers.find((b) => b.id === linkBeer) : undefined;
+    if (!force && !isEdit) {
+      const hint = duplicateHint(coll, existingBeer?.id, f.date, f.place, [draft.photos.front?.hash, draft.photos.back?.hash].filter(Boolean) as string[]);
+      if (hint) { setDupWarn(hint); return; }
+    }
+    setSaving(true);
+    try {
+      const tastingId = isEdit ? editT!.id : 't' + draft.id.replace(/^d/, '');
+      const { beer, tasting } = buildRecords(f, { tastingId, existingBeer, existingTasting: editT, photos: draft.photos, updateBeer: isEdit || !existingBeer });
+      await s.saveBeer(beer);
+      await s.saveTasting(tasting);
+      if (isEdit && editT) {
+        for (const side of ['front', 'back'] as const) {
+          const old = editT.photos[side];
+          if (old && old.id !== draft.photos[side]?.id) { s.repo?.deletePhoto(old.id); s.repo?.deletePhoto(old.id + ':t'); }
+        }
+      }
+      if (!isEdit) await s.removeDraft(draft.id, true).catch(() => undefined);
+      savedRef.current = true;
+      s.toast(isEdit ? 'Änderungen gespeichert.' : `„${beer.name}“ ist in deinem Bierpass.`);
+      onSaved(beer.id);
+    } catch (e) {
+      s.toast(`Speichern fehlgeschlagen: ${(e as Error).message}. Dein Entwurf bleibt erhalten.`);
+      await s.saveDraft(draft).catch(() => undefined);
+      setSaving(false);
+    }
+  }
+  async function keepDraft() {
+    if (hasContent && !isEdit) { await s.saveDraft({ ...draft, updatedAt: nowIso() }); s.toast('Als Entwurf gespeichert.'); }
+    onClose();
+  }
+  async function discard() {
+    if (!isEdit) {
+      if (s.drafts.some((x) => x.id === draft.id)) await s.removeDraft(draft.id);
+      else for (const p of [draft.photos.front, draft.photos.back]) if (p) { s.repo?.deletePhoto(p.id); s.repo?.deletePhoto(p.id + ':t'); }
+    }
+    onClose();
+  }
+  const matches = !isEdit ? findMatches({ beers: s.beers, tastings: s.tastings }, draft.form) : [];
+  useEffect(() => {
+    if (isEdit || draft.beerId) return;
+    const strong = matches.find((m) => m.reason === 'barcode' || m.note.startsWith('gleicher'));
+    setLinkBeer((cur) => (cur === null || (cur !== 'neu' && !matches.some((m) => m.beer.id === cur)) ? (strong ? strong.beer.id : null) : cur));
+  }, [matches.map((m) => m.beer.id).join(), isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
+  const closeReq = () => { if (stage === 'analyse') abortAll(); else if (hasContent && !isEdit) keepDraft(); else onClose(); };
+
+  return (
+    <Modal title={title} onClose={closeReq} wide={stage === 'pruefen'}>
+      <input ref={fileRefs.kamera} type="file" accept={ACCEPTED} capture="environment" hidden onChange={(e) => { onFiles('kamera', e.target.files); e.target.value = ''; }} />
+      <input ref={fileRefs.galerie} type="file" accept={ACCEPTED} multiple hidden onChange={(e) => { onFiles('galerie', e.target.files); e.target.value = ''; }} />
+
+      {(stage === 'quelle' || stage === 'fotos') && (
+        <>
+          <p className="lead">Fotografiere die Etiketten möglichst gerade und ohne Spiegelungen. Ein Foto reicht zum Start – Malzatlas liest das Etikett und trägt bekannte Angaben selbst ein.</p>
+          <div className="slots">
+            {(['front', 'back'] as const).map((side) => (
+              <PhotoSlot key={side} side={side} photo={draft.photos[side]} busy={busySide === side}
+                onCamera={() => pick(side, 'kamera')} onGallery={() => pick(side, 'galerie')} onRotate={() => rotate(side)} onRemove={() => removePhoto(side)} />
+            ))}
+          </div>
+          {photoErr && <p className="warn" role="alert">{photoErr}</p>}
+          <div className="readinfo" role="status">
+            {draft.photos.front || draft.photos.back
+              ? <><span>{[draft.photos.front, draft.photos.back].filter(Boolean).length} von 2 Fotos geladen</span>{draft.photos.front && draft.photos.back && <button type="button" className="linkbtn" onClick={swap}><Icon name="refresh" size={15} />Seiten tauschen</button>}</>
+              : isArtifact ? 'Wähle Fotos aus deiner Galerie. Datum und Ort übernimmt Malzatlas aus den Fotodaten.' : 'Die Kamera verwendet mit deiner Freigabe den aktuellen Ort. Bei Galeriebildern zählen nur die Fotodaten.'}
+          </div>
+          <div className="scanButtons">
+            <button type="button" className="primary" disabled={!draft.photos.front && !draft.photos.back || !!busySide} onClick={() => runAnalysis()}><Icon name="scanText" size={19} />Etiketten lesen</button>
+            <button type="button" className="soft" onClick={() => { setDraft((d) => (d.photos.front || d.photos.back ? d : { ...d, source: 'manuell' })); setStage('pruefen'); }}><Icon name="edit" size={17} />Manuell eintragen</button>
+          </div>
+          <div className="privacy"><Icon name="shield" size={17} />{isArtifact ? 'Fotos bleiben privat in deinem Claude-Konto. Claude liest sie erst nach deiner Freigabe.' : 'Bilder und Texterkennung bleiben auf diesem Gerät.'}</div>
+        </>
+      )}
+
+      {stage === 'analyse' && (
+        <div className="analysis" aria-live="polite">
+          <ol className="steps">
+            {steps.map((st) => (
+              <li key={st.label} className={`step s-${st.state === 'übersprungen' ? 'skip' : st.state === 'läuft' ? 'run' : st.state === 'fertig' ? 'done' : st.state === 'fehler' ? 'err' : 'wait'}`}>
+                <span className="step-dot" aria-hidden="true" /> <span><strong>{st.label}</strong>{st.note && <small>{st.note}</small>}</span>
+                <span className="sr-only">{st.state}</span>
+              </li>
+            ))}
+          </ol>
+          {consentAsk && (
+            <div className="consent" role="dialog" aria-label="Bildanalyse freigeben">
+              <h3>Etikett von Claude lesen lassen?</h3>
+              <p>Anbieter: <strong>{consentAsk.provider}</strong>. Übertragen werden nur verkleinerte Kopien deiner Fotos, ohne GPS- und EXIF-Daten. Die Auswertung wird nicht in deinem Bierpass veröffentlicht.</p>
+              <div className="row gap wrap">
+                <button type="button" className="primary" onClick={() => consentAsk.resolve('once')}>Diesmal erlauben</button>
+                <button type="button" className="soft" onClick={() => consentAsk.resolve('always')}>Immer erlauben</button>
+                <button type="button" className="soft" onClick={() => consentAsk.resolve('no')}>Nur lokal auswerten</button>
+              </div>
+            </div>
+          )}
+          <div className="bottom">
+            <button type="button" className="soft" onClick={abortAll}>Ohne Analyse weiter</button>
+          </div>
+        </div>
+      )}
+
+      {stage === 'pruefen' && (
+        <Review
+          form={draft.form} setForm={setForm} photos={draft.photos} isEdit={isEdit}
+          matches={matches} linkBeer={linkBeer} setLinkBeer={setLinkBeer} lockedBeer={!!draft.beerId && !isEdit}
+          locNote={locNote} pending={!!draft.analysisPending}
+          onPhotos={() => setStage('fotos')}
+          onRetryAnalysis={() => runAnalysis()}
+          saving={saving} onSave={() => save()} dupWarn={dupWarn} onForceSave={() => { setDupWarn(null); save(true); }} onCancelDup={() => setDupWarn(null)}
+          onKeepDraft={keepDraft} onDiscard={discard}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function PhotoSlot({ side, photo, busy, onCamera, onGallery, onRotate, onRemove }: { side: PhotoSide; photo?: PhotoRef; busy: boolean; onCamera(): void; onGallery(): void; onRotate(): void; onRemove(): void }) {
+  const url = usePhoto(photo ? photo.id + ':t' : undefined);
+  return (
+    <section className="slot">
+      <h3>{SIDE_LABEL[side]}</h3>
+      <div className="shot">
+        {busy ? <span className="spinner" aria-label="Foto wird verarbeitet" /> : url ? <img src={url} alt={SIDE_LABEL[side]} /> : <Icon name={side === 'front' ? 'scan' : 'barcode'} size={37} />}
+        {photo && !busy && <button type="button" className="round removeshot" onClick={onRemove} aria-label={`${SIDE_LABEL[side]} entfernen`}><Icon name="close" size={17} /></button>}
+        {photo && !busy && <button type="button" className="round turnshot" onClick={onRotate} aria-label={`${SIDE_LABEL[side]} drehen`}><Icon name="rotate" size={17} /></button>}
+      </div>
+      <button type="button" className="primary" onClick={onCamera} aria-label={`${SIDE_LABEL[side]}: Kamera`} disabled={busy}><Icon name="camera" size={18} />Kamera</button>
+      <button type="button" className="soft" onClick={onGallery} aria-label={`${SIDE_LABEL[side]}: ${photo ? 'ersetzen aus Galerie' : 'aus Galerie'}`} disabled={busy}><Icon name="image" size={18} />Galerie</button>
+    </section>
+  );
+}
