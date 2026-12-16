@@ -12,6 +12,7 @@ import { isArtifact } from './services/platform';
 import { useAccount } from './services/account';
 import { kiFrageOffen } from './services/analysis';
 import { KiPrompt } from './components/KiPrompt';
+import { useProfilbild } from './services/avatar';
 
 type Tab = 'sammlung' | 'weltkarte' | 'favoriten' | 'statistik';
 const TABS: Tab[] = ['sammlung', 'weltkarte', 'favoriten', 'statistik'];
@@ -25,6 +26,7 @@ const NAV: { t: Tab; label: string; icon: IconName }[] = [
 export default function App() {
   const s = useStore();
   const account = useAccount();
+  const profilbild = useProfilbild();
   const [tab, setTab] = useState<Tab>(readHash);
   const [detail, setDetail] = useState<string | null>(null);
   const [scan, setScan] = useState<ScanInit | null>(null);
@@ -51,7 +53,7 @@ export default function App() {
           </nav>
           <div className="actions">
             <button type="button" className="scan" onClick={() => startScan()}><Icon name="scan" size={19} />Bier scannen</button>
-            <button type="button" className="avatar" aria-label={account?.name ? `Mein Bierpass und Daten (angemeldet als ${account.name})` : 'Mein Bierpass und Daten'} title={account?.name || undefined} onClick={() => setProfile(true)}>{account?.initials ? <span className="initials">{account.initials}</span> : <Icon name="user" size={19} />}</button>
+            <button type="button" className="avatar" aria-label={account?.name ? `Mein Bierpass und Daten (angemeldet als ${account.name})` : 'Mein Bierpass und Daten'} title={account?.name || undefined} onClick={() => setProfile(true)}>{profilbild.url ? <img className="avatarimg" src={profilbild.url} alt="" /> : account?.initials ? <span className="initials">{account.initials}</span> : <Icon name="user" size={19} />}</button>
           </div>
         </div>
       </header>

@@ -243,6 +243,21 @@ ok('Karte Trinkorte zeigt Marker/Gruppen', markers >= 1, `${markers}`);
 const places = await page.locator('#places .placeBtn').allTextContents();
 ok('Trinkorte: Münster und Brügge', places.some((p) => p.startsWith('Münster')) && places.some((p) => p.startsWith('Brügge')), places.join(' | '));
 await page.screenshot({ path: `${SHOTS}/07-karte-trinkorte.png` });
+await page.locator('.erinnerung img').first().waitFor({ timeout: 8000 }).catch(() => {});
+await page.waitForTimeout(400);
+const er = page.locator('.erinnerung');
+const erChips = await er.locator('.chipx').allTextContents();
+ok('Biererinnerung zeigt Vorderseitenfoto mit Name, Stil, Ort als Icons', (await er.count()) === 1 && (await er.locator('img.photo').count()) === 1 && erChips.some((c) => /Duvel/.test(c)) && erChips.some((c) => /Belgian|Ale/.test(c)) && erChips.some((c) => /Münster|Brügge/.test(c)) && (await er.locator('.chipx svg').count()) >= 3, erChips.join(' | '));
+await page.screenshot({ path: `${SHOTS}/07a-biererinnerung.png` });
+await page.getByRole('button', { name: 'Karte im Vollbild' }).click();
+await page.waitForTimeout(500);
+const fb = await page.locator('.canvasWrap.full').boundingBox();
+const vp = page.viewportSize();
+ok('Karte lässt sich auf Vollbild stellen', !!fb && Math.abs(fb.width - vp.width) < 2 && Math.abs(fb.height - vp.height) < 2, JSON.stringify(fb));
+await page.screenshot({ path: `${SHOTS}/07b-karte-vollbild.png` });
+await page.getByRole('button', { name: 'Vollbild beenden' }).click();
+await page.waitForTimeout(300);
+ok('Vollbild lässt sich wieder beenden', (await page.locator('.canvasWrap.full').count()) === 0);
 await page.getByRole('button', { name: 'Bierherkunft' }).click();
 await page.waitForTimeout(800);
 const orig = await page.locator('#places .placeBtn').allTextContents();
@@ -309,6 +324,20 @@ ok('Gemini: Antwort füllt zusätzliche Felder (Stammwürze)', (await field('Sta
 await page.getByRole('button', { name: 'Verwerfen' }).click();
 await page.unroute('https://generativelanguage.googleapis.com/**');
 await page.evaluate(() => localStorage.removeItem('malzatlas.ki'));
+
+// ---- Profilbild
+await page.goto(BASE + '#profil');
+const prof2 = page.getByRole('dialog', { name: 'Mein Bierpass' });
+await prof2.waitFor();
+const fcp = page.waitForEvent('filechooser');
+await prof2.getByRole('button', { name: 'Profilbild hinzufügen' }).first().click();
+await (await fcp).setFiles(FX + 'duvel-brugge-front.jpg');
+await prof2.getByText('Profilbild gespeichert').waitFor({ timeout: 10000 });
+await page.screenshot({ path: `${SHOTS}/14-profilbild.png` });
+await prof2.getByRole('button', { name: 'Schließen' }).first().click();
+ok('Profilbild erscheint oben im Kopf', (await page.locator('header .avatar img.avatarimg').count()) === 1);
+const pbSize = await page.evaluate(() => (localStorage.getItem('malzatlas.profilbild.lokal') || '').length);
+ok('Profilbild wird klein gespeichert (< 60 kB)', pbSize > 1000 && pbSize < 60000, String(pbSize));
 
 // ---- Test 8: Breiten, Querformat, lange Namen
 await page.goto(BASE + '#sammlung');

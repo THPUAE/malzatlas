@@ -12,6 +12,7 @@ import { useAccount } from '../services/account';
 import { cloudConfigured } from '../services/cloud';
 import { CloudAccount } from './CloudAccount';
 import { KiSetup } from './KiSetup';
+import { useProfilbild } from '../services/avatar';
 
 export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?: boolean }) {
   const s = useStore();
@@ -80,6 +81,7 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
 
       <section className="section account">
         <h3>Konto</h3>
+        <ProfilbildWahl />
         {inClaude ? (
           <p>{account?.name ? <>Angemeldet als <b>{account.name}</b>. </> : 'Mit deinem Claude-Konto angemeldet. '}Dein Bierpass gehört nur diesem Konto: Wer den Link öffnet, sieht mit seinem eigenen Claude-Konto seinen eigenen, leeren Bierpass – nie deinen. Auf jedem Gerät, auf dem du mit diesem Konto angemeldet bist, siehst du dieselbe Sammlung.</p>
         ) : isArtifact ? (
@@ -140,6 +142,34 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
         <p>Die Produktbilder der Beispielbiere stammen von den jeweiligen Marken. Katalogangaben können je nach Land und Abfüllung variieren; die Herkunft meint den Markenursprung. Bei den Beispielen sind Reiseorte, Bewertungen und Notizen erfunden.</p>
         <div className="links">{CATALOG.filter((c) => c.src).map((c) => <a key={c.name} href={c.src} target="_blank" rel="noreferrer">{c.name}</a>)}</div>
       </details>
+    </div>
+  );
+}
+
+function ProfilbildWahl() {
+  const pb = useProfilbild();
+  const ref = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function waehlen(f?: File) {
+    if (!f) return;
+    setBusy(true); setMsg('');
+    try { await pb.setzen(f); setMsg(pb.imKonto ? 'Profilbild gespeichert – es erscheint auf allen Geräten mit diesem Konto.' : 'Profilbild gespeichert.'); }
+    catch (e) { setMsg((e as Error).message || 'Das Bild konnte nicht gelesen werden.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="profilbild">
+      <button type="button" className="pbild" onClick={() => ref.current?.click()} aria-label={pb.url ? 'Profilbild ändern' : 'Profilbild hinzufügen'} disabled={busy}>
+        {pb.url ? <img src={pb.url} alt="" /> : <Icon name="user" size={30} />}
+        <span className="pbadge" aria-hidden="true"><Icon name="camera" size={14} /></span>
+      </button>
+      <div>
+        <button type="button" className="linkbtn" onClick={() => ref.current?.click()} disabled={busy}>{busy ? 'Wird gespeichert …' : pb.url ? 'Profilbild ändern' : 'Profilbild hinzufügen'}</button>
+        {pb.url && !busy && <button type="button" className="linkbtn" onClick={() => { void pb.entfernen(); setMsg('Profilbild entfernt.'); }}>Entfernen</button>}
+        {msg && <p className="note" role="status">{msg}</p>}
+      </div>
+      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { void waehlen(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
   );
 }

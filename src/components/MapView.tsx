@@ -7,6 +7,7 @@ import { feature } from 'topojson-client';
 import { useStore } from '../store';
 import { Flag, Icon, Score, toneOf } from './ui';
 import { formatDateDe } from '../lib/dates';
+import { BierErinnerung } from './BierErinnerung';
 import { buildGroups, type Group, type Item, type Mode } from '../lib/mapgroups';
 
 
@@ -32,6 +33,16 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
   const [sel, setSel] = useState<Group | null>(null);
   const [mapErr, setMapErr] = useState('');
   const [tileNote, setTileNote] = useState('');
+  const [full, setFull] = useState(false);
+  // Vollbild: Karte füllt den ganzen Bildschirm (funktioniert auch auf dem iPhone, ohne Browser-Vollbildmodus).
+  useEffect(() => {
+    const t = setTimeout(() => map.current?.invalidateSize(), 60);
+    if (!full) return () => clearTimeout(t);
+    document.body.classList.add('noscroll');
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    document.addEventListener('keydown', onKey);
+    return () => { clearTimeout(t); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', onKey); };
+  }, [full]);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.MarkerClusterGroup | null>(null);
@@ -96,11 +107,22 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
           <button type="button" aria-pressed={mode === 'herkunft'} onClick={() => { setMode('herkunft'); setSel(null); }}><Icon name="beer" size={18} />Bierherkunft</button>
         </div>
       </div>
+      <BierErinnerung onOpen={onOpen} />
       <div className="atlasGrid">
-        <div className="canvasWrap">
+        <div className={`canvasWrap${full ? ' full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? 'Karte im Vollbild' : undefined}>
           {!mapErr && <div ref={el} id="map" role="region" aria-label={mode === 'trinkorte' ? 'Karte der Trinkorte' : 'Karte der Bierherkunft'} />}
           {mapErr && <p className="warn">{mapErr}</p>}
-          <button type="button" id="fit" onClick={() => { setSel(null); fitAll(); }} aria-label="Alle Orte zeigen"><Icon name="expand" size={19} /></button>
+          <div className="mapbtns">
+            <button type="button" onClick={() => setFull(!full)} aria-label={full ? 'Vollbild beenden' : 'Karte im Vollbild'} title={full ? 'Vollbild beenden' : 'Vollbild'}><Icon name={full ? 'shrink' : 'fullscreen'} size={19} /></button>
+            <button type="button" id="fit" onClick={() => { setSel(null); fitAll(); }} aria-label="Alle Orte zeigen" title="Alle Orte zeigen"><Icon name="globe" size={19} /></button>
+          </div>
+          {full && sel && (
+            <div className="fullsel paper">
+              <div className="fullselhead"><div><h2>{sel.label}</h2><p className="placemeta">{sel.sub} · {sel.items.length} {sel.items.length === 1 ? 'Eintrag' : 'Einträge'}</p></div>
+                <button type="button" className="round cross" onClick={() => setSel(null)} aria-label="Ort schließen"><Icon name="close" size={18} /></button></div>
+              <ItemList items={sel.items} onOpen={(id) => { setFull(false); onOpen(id); }} />
+            </div>
+          )}
         </div>
         <div id="places" className="paper" aria-live="polite">
           {sel ? (

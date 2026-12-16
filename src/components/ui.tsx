@@ -7,7 +7,7 @@ import { SOURCE_LABEL } from '../lib/fields';
 import {
   LayoutGrid, List, Map as MapIcon, ScanLine, Heart, ChartNoAxesColumn, User, Search, SlidersHorizontal, X, Camera, Images, Pencil,
   ArrowLeftRight, RotateCw, Trash2, Replace, MapPin, ChevronLeft, Plus, Download, Upload, Check, LocateFixed, RefreshCw, BookOpen,
-  Star, Beer, Globe, Hop, ArrowUpDown, ChevronDown, ChevronRight, ShieldCheck, Info, ScanBarcode, ScanText, Maximize2, ImagePlus, Sparkles,
+  Star, Beer, Globe, Hop, ArrowUpDown, ChevronDown, ChevronRight, ShieldCheck, Info, ScanBarcode, ScanText, Maximize2, ImagePlus, Sparkles, Minimize2, Expand, Shuffle, Tag, CalendarDays,
   type LucideIcon,
 } from 'lucide-react';
 import { TONES } from '../data/catalog';
@@ -18,7 +18,7 @@ const ICONS = {
   filter: SlidersHorizontal, close: X, camera: Camera, image: Images, edit: Pencil, swap: ArrowLeftRight, rotate: RotateCw, trash: Trash2, replace: Replace,
   pin: MapPin, back: ChevronLeft, plus: Plus, download: Download, upload: Upload, check: Check, locate: LocateFixed, refresh: RefreshCw, book: BookOpen,
   star: Star, beer: Beer, globe: Globe, hop: Hop, sort: ArrowUpDown, chevronDown: ChevronDown, chevronRight: ChevronRight, shield: ShieldCheck, info: Info,
-  barcode: ScanBarcode, scanText: ScanText, expand: Maximize2, imagePlus: ImagePlus, sparkles: Sparkles,
+  barcode: ScanBarcode, scanText: ScanText, expand: Maximize2, imagePlus: ImagePlus, sparkles: Sparkles, fullscreen: Expand, shrink: Minimize2, shuffle: Shuffle, tag: Tag, calendar: CalendarDays,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
