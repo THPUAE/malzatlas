@@ -325,6 +325,29 @@ await page.getByRole('button', { name: 'Verwerfen' }).click();
 await page.unroute('https://generativelanguage.googleapis.com/**');
 await page.evaluate(() => localStorage.removeItem('malzatlas.ki'));
 
+// ---- Vom Fass: Bier per Suche wählen
+await page.goto(BASE + '#sammlung');
+await openScan();
+await page.getByRole('button', { name: 'Vom Fass' }).click();
+const fassIn = page.getByLabel('Biername oder Brauerei');
+await fassIn.fill('duv');
+await page.locator('.fasshits button').first().waitFor({ timeout: 10000 });
+const fassFirst = await page.locator('.fasshits button').first().textContent();
+ok('Vom Fass: eigene Sammlung wird zuerst vorgeschlagen', /Duvel/.test(fassFirst) && /Sammlung/.test(fassFirst), fassFirst);
+await fassIn.fill('rothaus mär');
+await page.waitForFunction(() => [...document.querySelectorAll('.fasshits button')].some((b) => /Rothaus/.test(b.textContent)), null, { timeout: 15000 });
+const rot = page.locator('.fasshits button', { hasText: 'Rothaus' }).first();
+ok('Vom Fass: Bierdatenbank liefert Vorschläge beim Tippen', /Bierdatenbank|Katalog/.test(await rot.textContent()), await rot.textContent());
+await page.screenshot({ path: `${SHOTS}/15-vom-fass-suche.png` });
+await rot.click();
+await page.locator('form.review').waitFor();
+const fassName = await field('Biername').locator('input').inputValue();
+await page.getByRole('button', { name: /^Mehr Angaben/ }).click();
+const geb = await field('Gebinde').locator('select').inputValue().catch(() => '?');
+ok('Vom Fass: Auswahl füllt Name und Brauerei, Gebinde = Fass', /Rothaus/.test(fassName) && (await field('Brauerei').locator('input').inputValue()).length > 0 && geb === 'fass', `${fassName} / ${geb}`);
+await page.screenshot({ path: `${SHOTS}/16-vom-fass-pruefen.png` });
+await page.getByRole('button', { name: 'Verwerfen' }).click();
+
 // ---- Profilbild
 await page.goto(BASE + '#profil');
 const prof2 = page.getByRole('dialog', { name: 'Mein Bierpass' });

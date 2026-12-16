@@ -531,3 +531,16 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .atlas .titleline { height: auto; flex-direction: row; align-items: center; }
 .pbild { width: 76px !important; height: 76px !important; min-height: 76px; aspect-ratio: 1; padding: 0; overflow: visible; }
 .pbild img { position: absolute; inset: 0; }
+.fass .lead { margin-bottom: 14px; }
+.fasshits { list-style: none; padding: 0; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--paper); }
+.fasshits li + li { border-top: 1px solid var(--line); }
+.fasshits button { width: 100%; justify-content: space-between; text-align: left; padding: 11px 14px; min-height: 56px; gap: 12px; }
+.fasshits button:hover { background: #f3f0e5; }
+.fassname { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fassname b { color: var(--ink); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; }
+.fassname small { color: var(--hint); font-weight: 500; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fassmeta { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.fassquelle { font-size: .7rem; font-weight: 650; padding: 2px 7px; border-radius: 999px; background: #efefe8; color: var(--green); }
+.fassquelle.sammlung { background: var(--gold); color: #10382e; }
+.fass .actions { align-items: center; }
+.scanButtons .fassbtn { background: var(--paper); border: 1px solid var(--line); }

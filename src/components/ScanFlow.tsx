@@ -20,8 +20,10 @@ import { refineForm } from '../lib/refine';
 import { canGeolocate, isArtifact, locateOnce } from '../services/platform';
 import { buildRecords, duplicateHint, formFromRecords, findMatches } from '../lib/collection';
 import { abvToText } from '../lib/parse';
+import { FassSuche } from './FassSuche';
+import type { SearchHit } from '../lib/beersearch';
 
-type Stage = 'quelle' | 'fotos' | 'analyse' | 'pruefen';
+type Stage = 'quelle' | 'fotos' | 'analyse' | 'pruefen' | 'fass';
 const SIDE_LABEL: Record<PhotoSide, string> = { front: 'Vorderseite', back: 'Rückseite' };
 const CONSENT_KEY = 'malzatlas.aiConsent';
 const getConsent = () => { try { return localStorage.getItem(CONSENT_KEY) ?? ''; } catch { return ''; } };
@@ -290,6 +292,40 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // ---------- Vom Fass: Bier per Suche gewählt (oder frei eingegeben)
+  async function fassWahl(hit: SearchHit | null, freiName = '') {
+    let form = mergePhotoMeta(draft.form, [draft.photoMeta?.front, draft.photoMeta?.back]);
+    if (hit) {
+      const ev = `ausgewählt aus ${hit.source === 'sammlung' ? 'deiner Sammlung' : hit.source === 'katalog' ? 'dem Malzatlas-Katalog' : 'der Bierdatenbank (Open Food Facts)'}`;
+      const sg: Suggestion[] = [];
+      const put = (field: Suggestion['field'], value: string | undefined, uncertain: boolean) => { if (value) sg.push({ field, value, source: hit.source, evidence: ev, uncertain }); };
+      put('name', hit.name, false);
+      const sicher = hit.source !== 'bierdatenbank';
+      put('brewery', hit.brewery, !sicher); put('style', hit.style, !sicher); put('originCountry', hit.country || (hit.code ? countryFromBarcode(hit.code) : undefined), !sicher);
+      if (hit.abv !== undefined) put('abvText', `${String(hit.abv).replace('.', ',')} % vol.`, !sicher);
+      form = applySuggestions(form, sg);
+      if (hit.image && hit.source === 'katalog') form = { ...form, image: hit.image };
+    } else if (freiName) {
+      form = { ...form, name: freiName, meta: { ...form.meta, name: { status: 'bestätigt', source: 'manuell', touched: true } } };
+    }
+    form = { ...form, container: 'fass', meta: { ...form.meta, container: { status: 'erkannt', source: 'manuell', evidence: 'Vom Fass gewählt' } } };
+    if (!form.date) form = { ...form, date: todayLocal(), time: form.time || timeLocal(), meta: { ...form.meta, date: { status: 'erkannt', source: 'gerät', evidence: 'Zeitpunkt der Eingabe' } } };
+    if (hit?.beerId) setLinkBeer(hit.beerId);
+    setDraft((d) => ({ ...d, source: d.photos.front || d.photos.back ? d.source : 'manuell', form }));
+    setStage('pruefen');
+    // Trinkort: einmalige Standortabfrage (nur Stadt), wenn noch keiner bekannt ist
+    if (!form.place && !form.placeText && !form.meta.place?.touched && canGeolocate()) {
+      try {
+        const pos = await locateOnce();
+        if (pos.accuracy > 3000) return;
+        const c = reverseGeocode(await loadCities(), pos.lat, pos.lon);
+        if (!c) return;
+        const place = cityToPlace(c, 'gerät');
+        setDraft((d) => (d.form.place || d.form.meta.place?.touched ? d : { ...d, form: { ...d.form, place, placeText: place.name, meta: { ...d.form.meta, place: { status: 'erkannt', source: 'gerät', evidence: 'Einmalige Standortabfrage, Stadt als Vorschlag' } } } }));
+      } catch (e) { setLocNote((e as Error).message); }
+    }
+  }
+
   // ---------- Speichern
   async function save(force = false) {
     if (saving || savedRef.current) return; // Doppeltippen erzeugt keinen zweiten Eintrag
@@ -341,7 +377,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     setLinkBeer((cur) => (cur === null || (cur !== 'neu' && !matches.some((m) => m.beer.id === cur)) ? (strong ? strong.beer.id : null) : cur));
   }, [matches.map((m) => m.beer.id).join(), isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
+  const title = isEdit ? 'Verkostung bearbeiten' : retasteB ? `Erneut probiert: ${retasteB.name}` : stage === 'quelle' || stage === 'fotos' ? 'Bier scannen' : stage === 'fass' ? 'Vom Fass' : stage === 'analyse' ? 'Etiketten werden gelesen' : isEdit ? 'Eintrag bearbeiten' : 'Scan prüfen';
   const closeReq = () => { if (stage === 'analyse') abortAll(); else if (hasContent && !isEdit) keepDraft(); else onClose(); };
 
   return (
@@ -349,6 +385,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       <input ref={fileRefs.kamera} type="file" accept={ACCEPTED} capture="environment" hidden onChange={(e) => { onFiles('kamera', e.target.files); e.target.value = ''; }} />
       <input ref={fileRefs.galerie} type="file" accept={ACCEPTED} multiple hidden onChange={(e) => { onFiles('galerie', e.target.files); e.target.value = ''; }} />
 
+      {stage === 'fass' && <FassSuche onPick={(h) => { void fassWahl(h); }} onFree={(n) => { void fassWahl(null, n); }} onBack={() => setStage('fotos')} />}
       {(stage === 'quelle' || stage === 'fotos') && (
         <>
           <p className="lead">Fotografiere die Etiketten möglichst gerade und ohne Spiegelungen. Ein Foto reicht zum Start – Malzatlas liest das Etikett und trägt bekannte Angaben selbst ein.</p>
@@ -366,6 +403,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           </div>
           <div className="scanButtons">
             <button type="button" className="primary" disabled={!draft.photos.front && !draft.photos.back || !!busySide} onClick={() => runAnalysis()}><Icon name="scanText" size={19} />Etiketten lesen</button>
+            <button type="button" className="soft fassbtn" onClick={() => setStage('fass')}><Icon name="beer" size={17} />Vom Fass</button>
             <button type="button" className="soft" onClick={() => { setDraft((d) => (d.photos.front || d.photos.back ? d : { ...d, source: 'manuell' })); setStage('pruefen'); }}><Icon name="edit" size={17} />Manuell eintragen</button>
           </div>
           <div className="privacy"><Icon name="shield" size={17} />{isArtifact ? 'Fotos bleiben privat in deinem Claude-Konto. Claude liest sie erst nach deiner Freigabe.' : 'Bilder und Texterkennung bleiben auf diesem Gerät.'}</div>
