@@ -66,7 +66,7 @@ cd server && npm install
 ANTHROPIC_API_KEY=... ALLOWED_ORIGIN=https://deine-app.example node analyze-server.mjs
 ```
 
-Dann in der App unter Profil › „Analyse-Server“ `https://dein-server.example/api/analyse` eintragen. Gesendet werden nur verkleinerte JPEG-Kopien ohne EXIF/GPS. (Nicht mit einem echten Schlüssel getestet.)
+Dann in der App unter Profil › „KI-Unterstützung (Claude)“ `https://dein-server.example/api/analyse` eintragen. Für die GitHub-Pages-Version gilt `ALLOWED_ORIGIN=https://thpuae.github.io`. Beim ersten Hinzufügen eines Biers fragt die Webapp einmal, ob die KI-Unterstützung eingerichtet werden soll; nach „Nein danke, nicht mehr fragen“ oder nach dem Eintragen einer Server-Adresse erscheint die Frage nicht mehr (gespeichert pro Gerät/Browser). Gesendet werden nur verkleinerte JPEG-Kopien ohne EXIF/GPS. (Nicht mit einem echten Schlüssel getestet.)
 
 ## Architektur
 

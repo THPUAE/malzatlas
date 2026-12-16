@@ -10,6 +10,8 @@ import { Icon, Modal, type IconName } from './components/ui';
 import { HopLogo } from './components/art';
 import { isArtifact } from './services/platform';
 import { useAccount } from './services/account';
+import { kiFrageOffen } from './services/analysis';
+import { KiPrompt } from './components/KiPrompt';
 
 type Tab = 'sammlung' | 'weltkarte' | 'favoriten' | 'statistik';
 const TABS: Tab[] = ['sammlung', 'weltkarte', 'favoriten', 'statistik'];
@@ -30,7 +32,11 @@ export default function App() {
   useEffect(() => { const f = () => { if (location.hash === '#profil') setProfile(true); else { setProfile(false); setTab(readHash()); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const go = (t: Tab) => { setTab(t); try { history.replaceState(null, '', '#' + t); } catch { location.hash = t; } window.scrollTo(0, 0); };
   // Scannen führt immer in deine eigene Sammlung – die Beispielansicht wird dafür verlassen.
-  const startScan = (init: ScanInit = {}) => { if (s.sampleMode) s.setSampleMode(false); setScan(init); };
+  const [kiFrage, setKiFrage] = useState<ScanInit | null>(null);
+  const [kiFokus, setKiFokus] = useState(false);
+  const openScan = (init: ScanInit) => { if (s.sampleMode) s.setSampleMode(false); setScan(init); };
+  // Beim ersten Hinzufügen eines Biers einmal fragen, ob eine KI hinterlegt werden soll.
+  const startScan = (init: ScanInit = {}) => { if (!init.draft && kiFrageOffen()) setKiFrage(init); else openScan(init); };
 
   const titles: Record<Tab, string> = { sammlung: 'Mein Bierpass', weltkarte: 'Meine Weltkarte', favoriten: 'Meine Favoriten', statistik: 'Meine Statistik' };
 
@@ -67,7 +73,11 @@ export default function App() {
         <button type="button" onClick={() => startScan()} aria-label="Bier scannen"><span className="mobcam"><Icon name="scan" size={25} /></span>Scannen</button>
         {NAV.slice(2).map((n) => <button key={n.t} type="button" aria-current={tab === n.t ? 'page' : undefined} onClick={() => go(n.t)}><Icon name={n.icon} size={22} />{n.label}</button>)}
       </nav>
-      {profile && <Modal title="Mein Bierpass" onClose={() => { setProfile(false); if (location.hash === '#profil') try { history.replaceState(null, '', '#' + tab); } catch { /* */ } }}><Profile onDone={() => setProfile(false)} /></Modal>}
+      {profile && <Modal title="Mein Bierpass" onClose={() => { setProfile(false); setKiFokus(false); if (location.hash === '#profil') try { history.replaceState(null, '', '#' + tab); } catch { /* */ } }}><Profile focusKi={kiFokus} onDone={() => setProfile(false)} /></Modal>}
+      {kiFrage && <KiPrompt
+        onSetup={() => { setKiFrage(null); setKiFokus(true); setProfile(true); }}
+        onDecline={() => { const i = kiFrage; setKiFrage(null); openScan(i); }}
+        onLater={() => { const i = kiFrage; setKiFrage(null); openScan(i); }} />}
       {detail && <Detail beerId={detail} onClose={() => setDetail(null)} onRetaste={(id) => { setDetail(null); startScan({ beerId: id }); }} onEdit={(tid) => { setDetail(null); setScan({ editTastingId: tid }); }} />}
       {scan && <ScanFlow init={scan} onClose={() => setScan(null)} onSaved={(id) => { setScan(null); if (tab !== 'sammlung' && tab !== 'favoriten') go('sammlung'); setDetail(id); }} />}
       <div className="toasts" aria-live="polite">

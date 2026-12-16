@@ -43,6 +43,33 @@ await page.getByText('Dein Bierpass ist noch leer').waitFor();
 ok('Eigene Sammlung startet leer, getrennt von den Beispielen', (await stat('Biere')) === '0');
 await page.screenshot({ path: `${SHOTS}/01-leer-390.png` });
 
+// ---- KI-Frage beim ersten Hinzufügen
+const scanBtn = () => page.getByRole('button', { name: 'Bier scannen' }).first();
+const kiDlg = () => page.getByRole('dialog', { name: 'KI-Unterstützung hinterlegen?' });
+await scanBtn().click();
+await kiDlg().waitFor({ timeout: 5000 }).catch(() => {});
+ok('Erstes Hinzufügen zeigt das KI-Popup mit zwei Knöpfen', (await kiDlg().count()) === 1 && (await kiDlg().getByRole('button', { name: 'KI-Unterstützung einrichten' }).count()) === 1 && (await kiDlg().getByRole('button', { name: 'Nein danke, nicht mehr fragen' }).count()) === 1);
+await page.screenshot({ path: `${SHOTS}/01b-ki-popup.png` });
+await kiDlg().getByRole('button', { name: 'KI-Unterstützung einrichten' }).click();
+await page.getByRole('dialog', { name: 'Mein Bierpass' }).waitFor();
+await page.waitForTimeout(400);
+ok('„Einrichten“ öffnet die KI-Einstellungen mit Fokus im Adressfeld', await page.evaluate(() => document.activeElement?.closest('#ki') != null));
+await page.screenshot({ path: `${SHOTS}/01c-ki-einrichten.png` });
+await page.getByRole('dialog', { name: 'Mein Bierpass' }).getByRole('button', { name: 'Schließen' }).first().click();
+await scanBtn().click();
+await kiDlg().waitFor({ timeout: 5000 }).catch(() => {});
+ok('Ohne Einrichtung und ohne Ablehnung fragt das Popup erneut', (await kiDlg().count()) === 1);
+await kiDlg().getByRole('button', { name: 'Nein danke, nicht mehr fragen' }).click();
+await page.getByRole('button', { name: 'Vorderseite: aus Galerie' }).waitFor();
+ok('„Nein danke“ führt direkt zum Scan', (await kiDlg().count()) === 0);
+await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).first().click();
+await page.waitForTimeout(300);
+await scanBtn().click();
+await page.getByRole('button', { name: 'Vorderseite: aus Galerie' }).waitFor();
+ok('Nach „Nein danke“ kommt das Popup nicht wieder', (await kiDlg().count()) === 0 && (await page.evaluate(() => localStorage.getItem('malzatlas.kiFrage'))) === 'nein');
+await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).first().click();
+await page.waitForTimeout(300);
+
 // ---- Test 1: zwei Fotos, gleiche GPS, gleicher Tag → ein Entwurf
 await openScan();
 await gallery(['duvel-muenster-front.jpg', 'duvel-muenster-back.jpg']);

@@ -1,7 +1,8 @@
 // Optionaler Analyse-Server für die Malzatlas-Webapp (Node 20+).
 // Hält den API-Schlüssel ausschließlich serverseitig. Start:
 //   cd server && npm install && ANTHROPIC_API_KEY=... ALLOWED_ORIGIN=https://deine-app.example node analyze-server.mjs
-// In der App unter Profil › „Analyse-Server“ die URL eintragen, z. B. https://dein-server.example/api/analyse
+// In der App unter Profil › „KI-Unterstützung (Claude)“ die URL eintragen, z. B. https://dein-server.example/api/analyse
+// Für die GitHub-Pages-Version: ALLOWED_ORIGIN=https://thpuae.github.io
 // Kosten: Jede Analyse ist ein kostenpflichtiger Aufruf der Claude API über dein Anthropic-Konto.
 import http from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';

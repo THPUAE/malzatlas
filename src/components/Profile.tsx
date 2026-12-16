@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { makeBackup, planImport, tastingsCsv } from '../lib/backup';
 import { blobToDataUrl, dataUrlToBlob } from '../lib/image';
@@ -13,7 +13,7 @@ import { useAccount } from '../services/account';
 import { cloudConfigured } from '../services/cloud';
 import { CloudAccount } from './CloudAccount';
 
-export function Profile({ onDone }: { onDone?(): void }) {
+export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?: boolean }) {
   const s = useStore();
   const account = useAccount();
   const inClaude = s.ownKind === 'claude';
@@ -21,6 +21,12 @@ export function Profile({ onDone }: { onDone?(): void }) {
   const [copyText, setCopyText] = useState('');
   const [busy, setBusy] = useState(false);
   const [ep, setEp] = useState(getEndpoint());
+  const epRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusKi) return;
+    const t = setTimeout(() => { document.getElementById('ki')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); epRef.current?.focus({ preventScroll: true }); }, 60);
+    return () => clearTimeout(t);
+  }, [focusKi]);
   const [off, setOff] = useState(offEnabled());
   const [ocr, setOcr] = useState(ocrEnabled());
   const [consent, setConsent] = useState(() => { try { return localStorage.getItem('malzatlas.aiConsent') ?? ''; } catch { return ''; } });
@@ -118,9 +124,19 @@ export function Profile({ onDone }: { onDone?(): void }) {
         {offAvailable() && <label className="switch"><input type="checkbox" checked={off} onChange={(e) => { setOff(e.target.checked); setOffEnabled(e.target.checked); }} /> Barcode bei Open Food Facts nachschlagen (sendet nur die Nummer)</label>}
         <p className="note">Claude-Freigabe: <strong>{consent === 'always' ? 'immer erlaubt' : 'jedes Mal fragen'}</strong> {consent === 'always' && <button type="button" className="linkbtn" onClick={() => { try { localStorage.removeItem('malzatlas.aiConsent'); } catch { /* */ } setConsent(''); }}>Zurücksetzen</button>}</p>
         {!isArtifact && (
-          <label className="block">Claude-Analyse-Server (optional, eigener Schlüssel nur serverseitig)
-            <input value={ep} placeholder="https://dein-server.example/api/analyse" onChange={(e) => setEp(e.target.value)} onBlur={() => setEndpoint(ep.trim())} inputMode="url" />
-          </label>
+          <div className="kisetup" id="ki">
+            <h4>KI-Unterstützung (Claude)</h4>
+            <p className="note">Mit einer KI-Verbindung liest Claude die Etikettenfotos aus und füllt die Felder vollständiger aus. So richtest du sie ein:</p>
+            <ol className="note">
+              <li>Bei console.anthropic.com einen API-Schlüssel erstellen (kostenpflichtig je Analyse, meist wenige Cent).</li>
+              <li>Den Analyse-Server aus dem Projektordner <code>server/</code> starten und den Schlüssel dort als <code>ANTHROPIC_API_KEY</code> hinterlegen. Der Schlüssel gehört nie in die App.</li>
+              <li>Die Adresse des Servers hier eintragen, zum Beispiel <code className="url">https://dein-server.example/api/analyse</code>.</li>
+            </ol>
+            <label className="block">Adresse deines Analyse-Servers
+              <input ref={epRef} value={ep} placeholder="https://dein-server.example/api/analyse" onChange={(e) => setEp(e.target.value)} onBlur={() => setEndpoint(ep.trim())} inputMode="url" type="url" />
+            </label>
+            {getEndpoint() ? <p className="note">KI-Unterstützung ist eingerichtet. Feld leeren, um sie abzuschalten.</p> : null}
+          </div>
         )}
       </section>
 

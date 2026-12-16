@@ -69,7 +69,7 @@ export interface AnalysisAvailability { available: boolean; provider: string; re
 
 const ENDPOINT_KEY = 'malzatlas.analyseEndpoint';
 export const getEndpoint = () => { try { return localStorage.getItem(ENDPOINT_KEY) ?? ''; } catch { return ''; } };
-export const setEndpoint = (v: string) => { try { localStorage.setItem(ENDPOINT_KEY, v); } catch { /* */ } };
+export const setEndpoint = (v: string) => { try { localStorage.setItem(ENDPOINT_KEY, v); if (v) localStorage.setItem('malzatlas.kiFrage', 'eingerichtet'); } catch { /* */ } };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function analysisAvailability(): Promise<AnalysisAvailability> {
@@ -104,3 +104,12 @@ export async function analyzeImages(images: Blob[], signal: AbortSignal): Promis
   if (!res.ok) throw new Error(`Analyse-Server antwortet mit ${res.status}.`);
   return toSuggestions(await res.json());
 }
+
+// Einmalige Frage beim ersten Hinzufügen eines Biers: KI-Unterstützung einrichten?
+// 'nein' = abgelehnt, nicht erneut fragen; 'eingerichtet' = Analyse-Server hinterlegt.
+const KI_FRAGE_KEY = 'malzatlas.kiFrage';
+export const kiFrageOffen = () => {
+  if (isArtifact || getEndpoint()) return false;
+  try { const v = localStorage.getItem(KI_FRAGE_KEY); return v !== 'nein' && v !== 'eingerichtet'; } catch { return false; }
+};
+export const setKiFrage = (v: 'nein' | 'eingerichtet') => { try { localStorage.setItem(KI_FRAGE_KEY, v); } catch { /* */ } };
