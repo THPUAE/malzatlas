@@ -6,6 +6,10 @@ Technik: React 19 + TypeScript, Vite 7, IndexedDB (`idb`), Leaflet + MarkerClust
 
 Gestaltung nach Tims Vorlage „Malzatlas · Mein Bierpass“: grüne Kopfzeile, Landschaftsbild im Kopfbereich, Bierkacheln mit Produktfotos, Dialoge, Weltkarte mit Ortsliste und Statistik-Karten. Beim ersten Start ohne eigene Einträge zeigt die App die Beispielansicht (gekennzeichnet mit „Beispieldaten ×“).
 
+## Konten und Synchronisierung (Webapp)
+
+Optional über ein kostenloses Supabase-Projekt: eigenes Konto pro Person, gleicher Bierpass auf allen Geräten, offline weiter nutzbar. Einrichtung: siehe [SUPABASE.md](SUPABASE.md). Ohne Einrichtung speichert die Webapp nur lokal im Browser.
+
 ## Schnellstart
 
 ```bash

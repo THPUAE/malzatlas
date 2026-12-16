@@ -469,3 +469,13 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .avatar .initials { font-size: 15px; letter-spacing: .02em; }
 .section .steps { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted, #5b6b63); }
 .account b { color: var(--green, #123F33); }
+
+.cloud form { margin-top: 12px; }
+.cloud .syncline { display: flex; align-items: center; gap: 7px; color: #3d5a4f; font-weight: 560; margin: 8px 0; }
+.cloud .ok { color: #1f6b47; } .cloud .warn { color: var(--red, #B83936); }
+.cloud .seg { display: inline-flex; background: #eef0e6; border-radius: 999px; padding: 4px; gap: 4px; margin-top: 8px; }
+.cloud .seg button { border: 0; background: transparent; border-radius: 999px; padding: 9px 16px; min-height: 40px; font-weight: 600; color: #3d5a4f; }
+.cloud .seg button[aria-selected=true] { background: #123F33; color: #fff; }
+.cloud .linkish { background: none; border: 0; color: #123F33; text-decoration: underline; padding: 10px 4px; min-height: 44px; }
+.cloud .pwchange { margin-top: 10px; }
+.cloud .pwchange summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }

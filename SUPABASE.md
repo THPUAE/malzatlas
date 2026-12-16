@@ -1,0 +1,31 @@
+# Konten und Synchronisierung einrichten (Supabase, kostenlos)
+
+Ohne diese Einrichtung speichert die Webapp nur im Browser des jeweiligen Geräts. Mit einem Supabase-Projekt
+bekommt jede Person ein eigenes Malzatlas-Konto (E-Mail + Passwort), und ihr Bierpass ist auf allen Geräten gleich.
+
+**Kosten:** Der kostenlose Supabase-Tarif reicht für einen privaten Bierpass (u. a. 500 MB Datenbank, 1 GB Dateien
+für Fotos, 50.000 monatlich aktive Nutzer). Achtung: Kostenlose Projekte werden nach etwa einer Woche ohne Nutzung
+pausiert und lassen sich im Dashboard mit einem Klick wieder starten. Aktuelle Bedingungen: https://supabase.com/pricing
+
+## Schritte
+
+1. Auf https://supabase.com ein Konto anlegen und **New project** wählen. Name z. B. `malzatlas`,
+   Region **Central EU (Frankfurt)**, ein sicheres Datenbank-Passwort vergeben (wird für die App nicht gebraucht).
+2. Im Projekt **SQL Editor › New query** öffnen, den Inhalt von `supabase/setup.sql` einfügen und **Run** klicken.
+   Das legt die Tabelle, die Zugriffsregeln (jede Person sieht nur ihre eigenen Daten) und den privaten Foto-Speicher an.
+3. **Authentication › URL Configuration:** bei **Site URL** die Adresse der App eintragen,
+   z. B. `https://thpuae.github.io/malzatlas/`, und dieselbe Adresse unter **Redirect URLs** hinzufügen.
+4. **Project Settings › API** (bzw. **Data API**): die **Project URL** und den **anon / publishable key** kopieren
+   und in `src/config.ts` eintragen. Beide Werte sind für die Veröffentlichung gedacht; geheim bleiben muss nur der
+   `service_role`-Schlüssel – den nie in die App eintragen.
+5. Änderung ins Repository übernehmen – GitHub Actions veröffentlicht die App automatisch neu.
+
+## So funktioniert es
+
+- Das Gerät bleibt der erste Speicher (offline nutzbar). Änderungen kommen in eine Warteschlange und werden
+  hochgeladen, sobald Internet da ist; Änderungen anderer Geräte werden beim Öffnen der App, beim Zurückkehren
+  und jede Minute geholt. Bei gleichzeitigen Änderungen gewinnt der neuere Stand.
+- Fotos liegen im privaten Bucket `fotos` im Ordner der Benutzer-ID.
+- Beim ersten Anmelden auf einem Gerät werden die bisherigen Einträge ohne Konto ins Konto übernommen.
+- Bestätigungs-E-Mails verschickt Supabase im kostenlosen Tarif mit einem kleinen Kontingent (wenige pro Stunde).
+  Für mehr Personen unter **Authentication › Emails** einen eigenen SMTP-Versand einrichten.

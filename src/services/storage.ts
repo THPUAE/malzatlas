@@ -5,7 +5,7 @@ import { blobToDataUrl, dataUrlToBlob } from '../lib/image';
 
 /** Austauschbare Speicherschnittstelle. */
 export interface Repo {
-  kind: 'indexeddb' | 'claude' | 'memory';
+  kind: 'indexeddb' | 'claude' | 'memory' | 'cloud';
   /** Kurze Erklärung, wo die Daten liegen. */
   where: string;
   load(): Promise<{ beers: Beer[]; tastings: Tasting[]; drafts: Draft[] }>;

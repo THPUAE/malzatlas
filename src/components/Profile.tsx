@@ -10,6 +10,8 @@ import { todayLocal } from '../lib/dates';
 import { Icon } from './ui';
 import { CATALOG } from '../data/catalog';
 import { useAccount } from '../services/account';
+import { cloudConfigured } from '../services/cloud';
+import { CloudAccount } from './CloudAccount';
 
 export function Profile({ onDone }: { onDone?(): void }) {
   const s = useStore();
@@ -83,14 +85,16 @@ export function Profile({ onDone }: { onDone?(): void }) {
           <p>{account?.name ? <>Angemeldet als <b>{account.name}</b>. </> : 'Mit deinem Claude-Konto angemeldet. '}Dein Bierpass gehört nur diesem Konto: Wer den Link öffnet, sieht mit seinem eigenen Claude-Konto seinen eigenen, leeren Bierpass – nie deinen. Auf jedem Gerät, auf dem du mit diesem Konto angemeldet bist, siehst du dieselbe Sammlung.</p>
         ) : isArtifact ? (
           <p>Dein Claude-Konto wird hier nicht für die Speicherung freigegeben. Dein Bierpass liegt deshalb nur in diesem Browser auf diesem Gerät, getrennt von allen anderen. Mit Exportieren und Importieren nimmst du ihn auf ein anderes Gerät mit.</p>
+        ) : cloudConfigured() ? (
+          <CloudAccount />
         ) : (
           <p>Dein Bierpass liegt in diesem Browser auf diesem Gerät. Jede Person, die die App auf ihrem eigenen Gerät öffnet, hat ihren eigenen Bierpass.</p>
         )}
       </section>
 
       <section className="section">
-        <h3>{inClaude ? 'Daten in deinem Claude-Konto' : 'Lokale Daten'}</h3>
-        <p>{s.sampleMode ? 'Beispielansicht aktiv – deine eigenen Daten sind ausgeblendet, aber unverändert.' : inClaude ? 'Deine Einträge und Fotos liegen privat in deinem Claude-Konto. Sichere sie regelmäßig als Datei.' : 'Deine Einträge und Fotos bleiben in diesem Browser auf diesem Gerät. Sie gehen beim Löschen der Websitedaten verloren. Sichere sie regelmäßig als Datei.'}</p>
+        <h3>{inClaude ? 'Daten in deinem Claude-Konto' : s.ownKind === 'cloud' ? 'Sicherung' : 'Lokale Daten'}</h3>
+        <p>{s.sampleMode ? 'Beispielansicht aktiv – deine eigenen Daten sind ausgeblendet, aber unverändert.' : inClaude ? 'Deine Einträge und Fotos liegen privat in deinem Claude-Konto. Sichere sie regelmäßig als Datei.' : s.ownKind === 'cloud' ? 'Deine Einträge liegen in deinem Konto und auf diesem Gerät. Eine zusätzliche Sicherung als Datei schadet trotzdem nicht.' : 'Deine Einträge und Fotos bleiben in diesem Browser auf diesem Gerät. Sie gehen beim Löschen der Websitedaten verloren. Sichere sie regelmäßig als Datei.'}</p>
         <div className="actions">
           <button type="button" className="soft" disabled={busy || s.sampleMode} onClick={exportJson}><Icon name="download" size={18} /> Exportieren</button>
           <button type="button" className="soft" disabled={busy || s.sampleMode} onClick={() => importRef.current?.click()}><Icon name="upload" size={18} /> Importieren</button>

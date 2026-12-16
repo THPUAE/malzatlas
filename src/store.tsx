@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Beer, Draft, Tasting } from './types';
 import { claudeDbRepo, indexedDbRepo, memoryRepo, type Repo } from './services/storage';
 import { isArtifact } from './services/platform';
+import type { Session } from '@supabase/supabase-js';
+import { cloudConfigured, currentSession, onAuth, syncRepo, type SyncState } from './services/cloud';
 import { buildSample } from './lib/sample';
 
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
@@ -12,6 +14,10 @@ interface Store {
   repo: Repo | null;
   /** Wo die eigenen Daten liegen: 'claude' (Claude-Konto), 'indexeddb' (dieser Browser) oder 'memory'. */
   ownKind?: string;
+  /** Angemeldetes Malzatlas-Konto (nur Webapp mit Supabase). */
+  session: Session | null;
+  sync?: SyncState;
+  syncNow(): void;
   sampleMode: boolean;
   setSampleMode(v: boolean): void;
   beers: Beer[];
@@ -50,23 +56,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(1);
 
+  // Konto (Webapp mit Supabase): Sitzung beobachten; ein Wechsel lädt den passenden Speicher.
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(!cloudConfigured());
+  const [sync, setSync] = useState<SyncState>();
+  const reloadRef = useRef<() => void>(() => undefined);
+  const syncRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
+    if (!cloudConfigured()) return;
+    let off = () => undefined as void;
+    currentSession().then((s) => { setSession(s); setAuthReady(true); }).catch(() => setAuthReady(true));
+    onAuth((s) => setSession((cur) => (cur?.user.id === s?.user.id ? cur : s))).then((f) => { off = f; });
+    return () => off();
+  }, []);
+  const uid = session?.user.id ?? null;
+
+  useEffect(() => {
+    if (!authReady) return;
     let cancelled = false;
+    let stop: (() => void) | undefined;
     (async () => {
       try {
         let r: Repo | null = null;
         if (isArtifact) r = await claudeDbRepo();
+        if (!r && session) {
+          try { const sr = await syncRepo(session, () => reloadRef.current(), setSync); stop = sr.stop; syncRef.current = sr.syncNow; r = sr; }
+          catch (e) { setLoadError(`Dein Konto konnte nicht geladen werden: ${(e as Error).message}`); }
+        }
+        if (!session) { setSync(undefined); syncRef.current = null; }
         if (!r) {
           try { r = await indexedDbRepo(); } catch { r = memoryRepo(); setLoadError('Der Browser erlaubt hier keinen dauerhaften Speicher. Einträge gehen beim Schließen verloren – sichere sie über Profil › Sicherung.'); }
         }
         // Erster Start ohne eigene Einträge: Beispielansicht zeigen (wie in der Vorlage), bis du ein eigenes Bier speicherst.
         let auto: boolean | null = null;
         try { if (localStorage.getItem('malzatlas.beispiel') === null) auto = (await r.load()).tastings.length === 0; } catch { /* */ }
-        if (!cancelled) { if (auto !== null) setSampleModeState(auto); setOwnRepo(r); }
+        if (!cancelled) { if (auto !== null) setSampleModeState(auto); setOwnRepo(r); } else stop?.();
       } catch (e) { if (!cancelled) setLoadError(String((e as Error).message)); }
     })();
-    return () => { cancelled = true; };
-  }, []);
+    return () => { cancelled = true; stop?.(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, uid]);
 
   const reload = useCallback(async () => {
     if (!repo) return;
@@ -80,6 +109,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [repo]);
   useEffect(() => { setReady(false); setUrls({}); pending.current.clear(); reload(); }, [reload]);
+  // Änderungen von anderen Geräten: nur die eigene Sammlung neu laden, nicht die Beispielansicht.
+  reloadRef.current = () => { if (!sampleMode) void reload(); };
 
   const setSampleMode = (v: boolean) => { setSampleModeState(v); try { localStorage.setItem('malzatlas.beispiel', v ? '1' : '0'); } catch { /* */ } };
 
@@ -133,7 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const getPhoto = async (id: string) => need().getPhoto(id);
 
   const value: Store = {
-    ready, loadError, repo, ownKind: ownRepo?.kind, sampleMode, setSampleMode, beers: data.beers, tastings: data.tastings, drafts: data.drafts,
+    ready, loadError, repo, ownKind: ownRepo?.kind, session, sync, syncNow: () => { void syncRef.current?.(); }, sampleMode, setSampleMode, beers: data.beers, tastings: data.tastings, drafts: data.drafts,
     saveBeer, saveTasting, saveDraft, removeDraft, removeTasting, removeBeer, toggleFavorite, photoUrl, requestPhoto, putPhoto, getPhoto,
     toasts, toast, dismiss, reload,
   };
