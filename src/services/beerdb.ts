@@ -3,10 +3,11 @@
 // erst beim ersten Scan geladen – funktioniert damit auch offline, im Artifact und für Gäste ohne Claude-Zugang.
 // Erzeugt mit scripts/build-beerdb.py. Alle Werte gelten nur als Vorschlag („prüfen“).
 import type { CatalogBeer } from '../data/catalog';
+import { ladeGemeinschaft } from './gemeinschaft';
 import { distance, fold, findBeerInText, tolerance, type BeerMatch, type Lexicon } from '../lib/lexicon';
 
-export interface DbBeer extends CatalogBeer { code: string; ml?: number; db: true }
-interface Raw { quelle: string; stand: string; stile: string[]; biere: [string, string, string, number | null, number, number, string][] }
+export interface DbBeer extends CatalogBeer { code: string; ml?: number; db: true; /** Anzahl Personen, die das Bier in der gemeinsamen Datenbank eingetragen haben. */ gemeinschaft?: number }
+interface Raw { quelle: string; stand: string; stile: string[]; biere: ([string, string, string, number | null, number, number, string] | [string, string, string, number | null, number, number, string, number])[] }
 export interface BeerDb { byCode: Map<string, DbBeer>; beers: DbBeer[]; index: Map<string, number[]>; keys: string[][]; stand: string }
 
 const OCR_FOLD: [RegExp, string][] = [[/0/g, 'o'], [/1/g, 'l'], [/5/g, 's'], [/8/g, 'b'], [/rn/g, 'm'], [/vv/g, 'w'], [/ii/g, 'u']];
@@ -55,9 +56,9 @@ function dels(t: string): string[] { const out = [t]; for (let i = 0; i < t.leng
 
 export function buildDb(raw: Raw): BeerDb {
   const beers: DbBeer[] = []; const byCode = new Map<string, DbBeer>(); const index = new Map<string, number[]>(); const keys: string[][] = [];
-  for (const [code, name, brand, abv, ml, si, cc] of raw.biere) {
-    const clean = displayName(cleanName(name), brand);
-    const b: DbBeer = { code, name: clean, brewery: brand, style: si >= 0 ? raw.stile[si] : '', abv: abv ?? undefined, country: cc, ml: ml || undefined, db: true };
+  for (const [code, name, brand, abv, ml, si, cc, anzahl] of raw.biere) {
+    const clean = anzahl ? name : displayName(cleanName(name), brand);
+    const b: DbBeer = { code, name: clean, brewery: brand, style: si >= 0 ? raw.stile[si] : '', abv: abv ?? undefined, country: cc, ml: ml || undefined, db: true, ...(anzahl ? { gemeinschaft: anzahl } : {}) };
     byCode.set(code, b);
     // Für die Namenssuche nur sinnvolle Namen: mindestens ein unterscheidendes Wort.
     const k = fold(clean); const toks = k.split(' ').filter((t) => t.length >= 3 && !STOP.has(t));
@@ -77,9 +78,16 @@ let dbP: Promise<BeerDb | null> | null = null;
 export function loadBeerDb(): Promise<BeerDb | null> {
   dbP ??= (async () => {
     try {
-      const r = await fetch(new URL('./data/biere.json', document.baseURI).href);
+      const [r, gem] = await Promise.all([fetch(new URL('./data/biere.json', document.baseURI).href), ladeGemeinschaft().catch(() => [])]);
       if (!r.ok) return null;
-      return buildDb(await r.json());
+      const raw = (await r.json()) as Raw;
+      // Gemeinsame Bierdatenbank (Einträge aller Konten) ergänzen
+      for (const g of gem) {
+        let si = g.stil ? raw.stile.indexOf(g.stil) : -1;
+        if (g.stil && si < 0) si = raw.stile.push(g.stil) - 1;
+        raw.biere.push([g.barcode || 'cm:' + g.schluessel, g.name, g.brauerei ?? '', g.alkohol ?? null, 0, si, g.land ?? '', Math.max(1, g.anzahl)]);
+      }
+      return buildDb(raw);
     } catch { return null; }
   })();
   dbP.then((x) => { if (!x) dbP = null; });

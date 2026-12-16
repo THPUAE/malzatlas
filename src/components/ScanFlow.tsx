@@ -21,6 +21,7 @@ import { canGeolocate, isArtifact, locateOnce } from '../services/platform';
 import { buildRecords, duplicateHint, formFromRecords, findMatches } from '../lib/collection';
 import { abvToText } from '../lib/parse';
 import { FassSuche } from './FassSuche';
+import { teileBier } from '../services/gemeinschaft';
 import type { SearchHit } from '../lib/beersearch';
 
 type Stage = 'quelle' | 'fotos' | 'analyse' | 'pruefen' | 'fass' | 'fassfoto';
@@ -297,11 +298,12 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   async function fassWahl(hit: SearchHit | null, freiName = '') {
     let form = mergePhotoMeta(draft.form, [draft.photoMeta?.front, draft.photoMeta?.back]);
     if (hit) {
-      const ev = `ausgewählt aus ${hit.source === 'sammlung' ? 'deiner Sammlung' : hit.source === 'katalog' ? 'dem Malzatlas-Katalog' : 'der Bierdatenbank (Open Food Facts)'}`;
+      const ev = `ausgewählt aus ${hit.source === 'sammlung' ? 'deiner Sammlung' : hit.source === 'katalog' ? 'dem Malzatlas-Katalog' : hit.source === 'gemeinschaft' ? `der gemeinsamen Bierdatenbank (${hit.anzahl ?? 1} ${hit.anzahl === 1 ? 'Eintrag' : 'Einträge'})` : 'der Bierdatenbank (Open Food Facts, Wikidata)'}`;
       const sg: Suggestion[] = [];
-      const put = (field: Suggestion['field'], value: string | undefined, uncertain: boolean) => { if (value) sg.push({ field, value, source: hit.source, evidence: ev, uncertain }); };
+      const src = hit.source === 'gemeinschaft' ? 'bierdatenbank' : hit.source;
+      const put = (field: Suggestion['field'], value: string | undefined, uncertain: boolean) => { if (value) sg.push({ field, value, source: src, evidence: ev, uncertain }); };
       put('name', hit.name, false);
-      const sicher = hit.source !== 'bierdatenbank';
+      const sicher = hit.source === 'sammlung' || hit.source === 'katalog';
       put('brewery', hit.brewery, !sicher); put('style', hit.style, !sicher); put('originCountry', hit.country || (hit.code ? countryFromBarcode(hit.code) : undefined), !sicher);
       if (hit.abv !== undefined) put('abvText', `${String(hit.abv).replace('.', ',')} % vol.`, !sicher);
       form = applySuggestions(form, sg);
@@ -344,6 +346,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       const { beer, tasting } = buildRecords(f, { tastingId, existingBeer, existingTasting: editT, photos: draft.photos, updateBeer: isEdit || !existingBeer });
       await s.saveBeer(beer);
       await s.saveTasting(tasting);
+      void teileBier(beer);
       if (isEdit && editT) {
         for (const side of ['front', 'back'] as const) {
           const old = editT.photos[side];

@@ -13,6 +13,7 @@ import { cloudConfigured } from '../services/cloud';
 import { CloudAccount } from './CloudAccount';
 import { KiSetup } from './KiSetup';
 import { useProfilbild } from '../services/avatar';
+import { setTeilen, teilenAn } from '../services/gemeinschaft';
 
 export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?: boolean }) {
   const s = useStore();
@@ -87,7 +88,10 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
         ) : isArtifact ? (
           <p>Dein Claude-Konto wird hier nicht für die Speicherung freigegeben. Dein Bierpass liegt deshalb nur in diesem Browser auf diesem Gerät, getrennt von allen anderen. Mit Exportieren und Importieren nimmst du ihn auf ein anderes Gerät mit.</p>
         ) : cloudConfigured() ? (
-          <CloudAccount />
+          <>
+            <CloudAccount />
+            <TeilenSchalter />
+          </>
         ) : (
           <p>Dein Bierpass liegt in diesem Browser auf diesem Gerät. Jede Person, die die App auf ihrem eigenen Gerät öffnet, hat ihren eigenen Bierpass.</p>
         )}
@@ -138,7 +142,7 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
 
       <details>
         <summary>Daten und Bildnachweise</summary>
-        <p>Ortsdaten: GeoNames (CC BY 4.0). Länderumrisse: Natural Earth (gemeinfrei). Stilnamen: BJCP 2021. Flaggen: flag-icons (MIT). Schriften: Fraunces und DM Sans (SIL OFL). Texterkennung: Tesseract (Apache 2.0). Bierdatenbank: © Open-Food-Facts-Mitwirkende, Open Database License (ODbL) – rund 12.000 Biere, die Angaben pflegen Freiwillige und gelten deshalb nur als Vorschlag.</p>
+        <p>Ortsdaten: GeoNames (CC BY 4.0). Länderumrisse: Natural Earth (gemeinfrei). Stilnamen: BJCP 2021. Flaggen: flag-icons (MIT). Schriften: Fraunces und DM Sans (SIL OFL). Texterkennung: Tesseract (Apache 2.0). Bierdatenbank: © Open-Food-Facts-Mitwirkende, Open Database License (ODbL), ergänzt um Wikidata (CC0) – rund 27.000 Biere, dazu die gemeinsame Bierdatenbank der Malzatlas-Konten. Die Angaben pflegen Freiwillige und gelten deshalb nur als Vorschlag.</p>
         <p>Die Produktbilder der Beispielbiere stammen von den jeweiligen Marken. Katalogangaben können je nach Land und Abfüllung variieren; die Herkunft meint den Markenursprung. Bei den Beispielen sind Reiseorte, Bewertungen und Notizen erfunden.</p>
         <div className="links">{CATALOG.filter((c) => c.src).map((c) => <a key={c.name} href={c.src} target="_blank" rel="noreferrer">{c.name}</a>)}</div>
       </details>
@@ -170,6 +174,16 @@ function ProfilbildWahl() {
         {msg && <p className="note" role="status">{msg}</p>}
       </div>
       <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { void waehlen(e.target.files?.[0]); e.target.value = ''; }} />
+    </div>
+  );
+}
+
+function TeilenSchalter() {
+  const [an, setAn] = useState(teilenAn());
+  return (
+    <div className="teilen">
+      <label className="switch"><input type="checkbox" checked={an} onChange={(e) => { setAn(e.target.checked); setTeilen(e.target.checked); }} /> Bierangaben mit allen teilen (gemeinsame Bierdatenbank)</label>
+      <p className="note">Wenn du mit Konto ein Bier speicherst, gehen nur Name, Brauerei, Stil, Alkohol, Land und Barcode in die gemeinsame Bierdatenbank. Bewertungen, Orte, Daten, Fotos und Notizen bleiben privat, und niemand sieht, wer ein Bier eingetragen hat. So werden die Vorschläge für alle mit der Zeit vollständiger.</p>
     </div>
   );
 }

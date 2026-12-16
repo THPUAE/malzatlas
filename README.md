@@ -50,7 +50,7 @@ Deine Daten liegen nie auf diesem Hosting, sondern im Browser deines Handys (Ind
 | Barcode EAN/UPC mit Prüfziffer (BarcodeDetector oder ZXing) | lokal | an |
 | Abgleich mit deinen bestätigten Einträgen | lokal | an |
 | Texterkennung Tesseract.js (`deu+eng`) | lokal auf dem Gerät, in Webapp **und** Artifact (auch für Gäste ohne Claude-Zugang); Programm und Sprachdaten liegen in der App (`public/ocr`, ~12 MB, wird beim ersten Scan geladen). Sprachdaten heißen `*.traineddata.gz.wasm`, weil Artifacts keine `.gz`-Dateien ausliefern; `scripts/copy-ocr.mjs` korrigiert dabei einen Fehler in tesseract.js 6.0.1 (Sprachcode bei übergebenen Sprachdaten) | an (Profil) |
-| Bierdatenbank (Open Food Facts, ODbL) | lokal: `public/data/biere.json` (~12.000 Biere, 0,8 MB, beim ersten Scan geladen), erzeugt mit `scripts/build-beerdb.py` aus dem offiziellen Open-Food-Facts-Export. Suche per Barcode und unscharf per Name/Marke; Werte immer „prüfen“; fehlt das Land, Hinweis aus dem GS1-Präfix des Barcodes | an |
+| Bierdatenbank (Open Food Facts, ODbL + Wikidata, CC0) | lokal: `public/data/biere.json` (~27.000 Biere, 1,9 MB / 0,5 MB gzip, beim ersten Scan geladen), erzeugt mit `scripts/build-beerdb.py` aus dem offiziellen Open-Food-Facts-Export und ergänzt mit `scripts/add-wikidata.py` (Abfrage `scripts/wikidata-biere.rq`). Suche per Barcode und unscharf per Name/Marke; Werte immer „prüfen“; fehlt das Land, Hinweis aus dem GS1-Präfix des Barcodes | an |
 | Schreibweisen-Abgleich und automatisches Ausfüllen | lokal: gelesener Name, Brauerei und Stil werden unscharf mit deiner Sammlung, dem Katalog (`src/data/catalog.ts`, 60 bekannte Biere), der Stilliste und typischen Etikettenwörtern abgeglichen; Lesefehler wie „DUVEI“ → „Duvel“ werden korrigiert, bekannte Biere ergänzen Brauerei, Stil, Herkunft, Gebinde und Produktbild | an |
 | Open Food Facts per Barcode | sendet nur die Nummer; ODbL; Limit 15 Abfragen/Minute | aus (Profil) |
 | Claude-Bildanalyse | nur mit eigenem Server (`server/`) bzw. im Claude-Artifact | fragt vor Nutzung |
@@ -91,6 +91,7 @@ Dann in der App unter Profil › „KI-Unterstützung (Claude)“ `https://dein-
 - Flaggen: flag-icons (MIT)
 - Landschaftsbild, Hopfen-Signet und Produktbilder der Beispielbiere: aus Tims Vorlage übernommen; die Produktbilder stammen laut Vorlage von den jeweiligen Marken. Nur privat verwenden – vor einer Veröffentlichung Bildrechte klären.
 - Texterkennung: tesseract.js und tessdata (Apache 2.0)
-- Bierdatenbank: © Open-Food-Facts-Mitwirkende, Open Database License 1.0 (die abgeleitete Datei `public/data/biere.json` steht ebenfalls unter ODbL)
+- Bierdatenbank: © Open-Food-Facts-Mitwirkende, Open Database License 1.0 (die abgeleitete Datei `public/data/biere.json` steht ebenfalls unter ODbL); ergänzt um Wikidata (CC0)
+- Gemeinsame Bierdatenbank: Supabase-Tabelle `malzatlas_bierwissen` und Ansicht `malzatlas_bierwissen_alle` (Einrichtung: `supabase/gemeinschaft.sql`). Geteilt werden nur Name, Brauerei, Stil, Alkohol, Land und Barcode; im Profil abschaltbar.
 - Stilnamen und Codes: BJCP Style Guidelines 2021; die Stilhinweise sind allgemein und eigene Formulierungen
 - Symbole: Lucide (ISC)

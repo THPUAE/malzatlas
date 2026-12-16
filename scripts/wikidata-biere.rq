@@ -1,0 +1,9 @@
+SELECT ?item ?itemLabel ?clsLabel ?brewLabel ?abv ?cc ?bcc ?gtin WHERE {
+  { ?item wdt:P31 wd:Q44 . } UNION { ?item wdt:P176 ?b0 . ?b0 wdt:P31 wd:Q131734 . } UNION { ?item wdt:P31 ?c0 . ?c0 wdt:P279 wd:Q44 . } UNION { ?item wdt:P31 ?c1 . ?c1 wdt:P279/wdt:P279 wd:Q44 . }
+  OPTIONAL { ?item wdt:P31 ?cls . }
+  OPTIONAL { ?item wdt:P176 ?brew . OPTIONAL { ?brew wdt:P17 ?bc . ?bc wdt:P297 ?bcc } }
+  OPTIONAL { ?item wdt:P2665 ?abv }
+  OPTIONAL { ?item wdt:P495 ?c . ?c wdt:P297 ?cc }
+  OPTIONAL { ?item wdt:P3962 ?gtin }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en,mul,nl,fr,es,it,cs,pl,sv,et,lv,da,nb,pt,fi,ja,zh,ko,ru,uk,hu,sk,sl,hr,ca,eu,gl,ro,lt,el,tr". }
+}

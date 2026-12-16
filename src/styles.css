@@ -550,3 +550,5 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .fassgewaehlt b { color: var(--ink); }
 .fassgewaehlt small { color: var(--hint); font-size: .82rem; }
 .fassfoto .lead { margin-bottom: 12px; }
+.fassquelle.gemeinschaft { background: #d9ead9; }
+.teilen { margin-top: 14px; }

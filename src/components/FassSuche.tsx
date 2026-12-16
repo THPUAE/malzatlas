@@ -4,7 +4,7 @@ import { Flag, Icon } from './ui';
 import { loadBeerDb, type BeerDb } from '../services/beerdb';
 import { searchBeers, type SearchHit } from '../lib/beersearch';
 
-const QUELLE: Record<SearchHit['source'], string> = { sammlung: 'Sammlung', katalog: 'Katalog', bierdatenbank: 'Bierdatenbank' };
+const QUELLE: Record<SearchHit['source'], string> = { sammlung: 'Sammlung', katalog: 'Katalog', bierdatenbank: 'Bierdatenbank', gemeinschaft: 'Gemeinschaft' };
 
 /** „Vom Fass“: Bier per Namenssuche wählen, ohne Etikett. */
 export function FassSuche({ onPick, onFree, onBack }: { onPick(h: SearchHit): void; onFree(name: string): void; onBack(): void }) {
@@ -30,7 +30,7 @@ export function FassSuche({ onPick, onFree, onBack }: { onPick(h: SearchHit): vo
             <li key={i}>
               <button type="button" onClick={() => onPick(h)}>
                 <span className="fassname"><b>{h.name}</b><small>{[h.brewery, h.style, h.abv !== undefined ? `${String(h.abv).replace('.', ',')} %` : ''].filter(Boolean).join(' · ') || 'keine weiteren Angaben'}</small></span>
-                <span className="fassmeta">{h.country && <Flag code={h.country} />}<span className={`fassquelle ${h.source}`}>{QUELLE[h.source]}</span></span>
+                <span className="fassmeta">{h.country && <Flag code={h.country} />}<span className={`fassquelle ${h.source}`}>{QUELLE[h.source]}{h.anzahl && h.anzahl > 1 ? ` · ${h.anzahl}` : ''}</span></span>
               </button>
             </li>
           ))}

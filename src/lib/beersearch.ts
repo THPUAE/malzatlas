@@ -6,7 +6,7 @@ import { distance, fold } from './lexicon';
 
 export interface SearchHit {
   name: string; brewery: string; style: string; abv?: number; country: string;
-  source: 'sammlung' | 'katalog' | 'bierdatenbank';
+  source: 'sammlung' | 'katalog' | 'bierdatenbank' | 'gemeinschaft'; anzahl?: number;
   beerId?: string; image?: string; code?: string;
 }
 
@@ -45,7 +45,7 @@ export function searchBeers(text: string, own: Beer[], db: BeerDb | null, limit 
   if (db) {
     for (let i = 0; i < db.beers.length; i++) {
       const r = rank(q, db.keys[i][db.keys[i].length - 1]);
-      if (r >= 0) { const b = db.beers[i]; scored.push({ r, h: { name: b.name, brewery: b.brewery, style: b.style, abv: b.abv, country: b.country, source: 'bierdatenbank', code: b.code } }); }
+      if (r >= 0) { const b = db.beers[i]; const g = b.gemeinschaft; scored.push({ r: g ? r + 3 + Math.min(g, 5) : r, h: { name: b.name, brewery: b.brewery, style: b.style, abv: b.abv, country: b.country, source: g ? 'gemeinschaft' : 'bierdatenbank', anzahl: g, code: b.code } }); }
     }
   }
   scored.sort((a, b) => b.r - a.r || a.h.name.length - b.h.name.length);

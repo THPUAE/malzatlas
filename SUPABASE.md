@@ -29,3 +29,10 @@ pausiert und lassen sich im Dashboard mit einem Klick wieder starten. Aktuelle B
 - Beim ersten Anmelden auf einem Gerät werden die bisherigen Einträge ohne Konto ins Konto übernommen.
 - Bestätigungs-E-Mails verschickt Supabase im kostenlosen Tarif mit einem kleinen Kontingent (wenige pro Stunde).
   Für mehr Personen unter **Authentication › Emails** einen eigenen SMTP-Versand einrichten.
+
+## Gemeinsame Bierdatenbank (optional)
+
+Damit Bierangaben aller Konten als Vorschläge für alle erscheinen, einmal den Inhalt von `supabase/gemeinschaft.sql`
+im SQL Editor ausführen. Geteilt werden nur Name, Brauerei, Stil, Alkohol, Land und Barcode – keine Bewertungen,
+Orte, Daten, Fotos oder Notizen, und die öffentliche Ansicht enthält keine Benutzer-ID. Ohne diesen Schritt
+funktioniert die App wie bisher, nur ohne gemeinsame Vorschläge.
