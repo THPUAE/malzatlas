@@ -153,7 +153,7 @@ function fehlerText(status: number, k: KiConfig): string {
   if (status === 400 || status === 401 || status === 403) return `${n} lehnt den Schlüssel ab. Prüfe ihn im Profil unter „KI-Unterstützung“.`;
   if (status === 404) return `${n} kennt das Modell „${k.modell || KI_ANBIETER[k.anbieter].modell}“ nicht. Trag im Profil unter „Erweitert“ ein anderes Modell ein, z. B. gemini-3.6-flash.`;
   if (status === 429) return `Dein Limit bei ${n} ist für den Moment erreicht. Versuch es später erneut.`;
-  if (status >= 500) return `${n} ist gerade nicht erreichbar. Versuch es später erneut.`;
+  if (status >= 500) return `${n} ist gerade nicht verfügbar. Versuch es später erneut.`;
   return `${n} antwortet mit Fehler ${status}.`;
 }
 
@@ -182,6 +182,6 @@ export async function kiAnfrage(k: KiConfig, prompt: string, dataUrls: string[],
 
 /** Kurzer Verbindungstest (nur Text, keine Fotos). */
 export async function testKi(k: KiConfig): Promise<void> {
-  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 30000);
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 60000);
   try { await kiAnfrage(k, 'Antworte nur mit dem Wort OK.', [], ac.signal); } finally { clearTimeout(t); }
 }

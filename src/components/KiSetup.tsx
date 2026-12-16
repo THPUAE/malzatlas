@@ -29,13 +29,18 @@ export function KiSetup({ focus = false }: { focus?: boolean }) {
     e.preventDefault();
     const k = { anbieter, schluessel: schluessel.trim(), modell: modell.trim() || undefined };
     if (!k.schluessel) { setStatus({ ok: false, text: 'Bitte füge zuerst deinen Schlüssel ein.' }); return; }
-    setBusy(true); setStatus({ ok: true, text: `Verbindung zu ${info.kurz} wird getestet …` });
+    setBusy(true); setStatus({ ok: true, text: 'Verbindung zu Gemini wird getestet. Das kann bis zu einer Minute dauern …' });
     try {
       await testKi(k);
       setKi(k); setAktiv(true);
-      setStatus({ ok: true, text: `Funktioniert. ${info.kurz} hilft ab jetzt beim Ausfüllen.` });
+      setStatus({ ok: true, text: 'Funktioniert. Gemini hilft ab jetzt beim Ausfüllen.' });
     } catch (err) {
-      setStatus({ ok: false, text: `${(err as Error).name === 'AbortError' ? `${info.kurz} hat nicht rechtzeitig geantwortet.` : (err as Error).message} Der Schlüssel wurde nicht gespeichert.` });
+      const e = err as Error;
+      if (e.name === 'AbortError' || /nicht erreichbar|nicht verfügbar|Limit/.test(e.message)) {
+        // Kein klares Nein von Google (nur langsam, überlastet oder offline): Schlüssel trotzdem speichern.
+        setKi(k); setAktiv(true);
+        setStatus({ ok: true, text: `${e.name === 'AbortError' ? 'Gemini hat für den Test zu lange gebraucht.' : e.message} Der Schlüssel ist trotzdem gespeichert. Beim nächsten Scan siehst du, ob es klappt.` });
+      } else setStatus({ ok: false, text: `${e.message} Der Schlüssel wurde nicht gespeichert.` });
     } finally { setBusy(false); }
   }
   function entfernen() { setKi(null); setAktiv(false); setSchluessel(''); setModell(''); setStatus({ ok: true, text: 'Schlüssel von diesem Gerät entfernt.' }); }
