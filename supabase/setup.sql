@@ -21,6 +21,9 @@ create trigger malzatlas_touch before insert or update on public.malzatlas_items
   for each row execute function public.malzatlas_touch();
 
 -- 2) Zugriffsregeln: Jede Person sieht und ändert ausschließlich ihre eigenen Zeilen
+-- Angemeldete Nutzer dürfen die Tabelle grundsätzlich verwenden (neuere Projekte geben das nicht automatisch frei);
+-- welche Zeilen, regeln die Policies darunter. Nicht angemeldete Besucher (anon) erhalten keinen Zugriff.
+grant select, insert, update, delete on public.malzatlas_items to authenticated;
 alter table public.malzatlas_items enable row level security;
 drop policy if exists "eigene Einträge lesen"   on public.malzatlas_items;
 drop policy if exists "eigene Einträge anlegen" on public.malzatlas_items;
