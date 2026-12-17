@@ -5,6 +5,7 @@ import { Detail } from './components/Detail';
 import { ScanFlow, type ScanInit } from './components/ScanFlow';
 import { MapView } from './components/MapView';
 import { StatsView } from './components/StatsView';
+import { FreundeView } from './components/FreundeView';
 import { Profile } from './components/Profile';
 import { Icon, Modal, type IconName } from './components/ui';
 import { HopLogo } from './components/art';
@@ -14,12 +15,13 @@ import { kiFrageOffen } from './services/analysis';
 import { KiPrompt } from './components/KiPrompt';
 import { useProfilbild } from './services/avatar';
 
-type Tab = 'sammlung' | 'weltkarte' | 'favoriten' | 'statistik';
-const TABS: Tab[] = ['sammlung', 'weltkarte', 'favoriten', 'statistik'];
+type Tab = 'sammlung' | 'weltkarte' | 'freunde' | 'favoriten' | 'statistik';
+const TABS: Tab[] = ['sammlung', 'weltkarte', 'freunde', 'favoriten', 'statistik'];
 const readHash = (): Tab => { const h = location.hash.replace('#', '') as Tab; return TABS.includes(h) ? h : 'sammlung'; };
 
 const NAV: { t: Tab; label: string; icon: IconName }[] = [
   { t: 'sammlung', label: 'Sammlung', icon: 'book' }, { t: 'weltkarte', label: 'Weltkarte', icon: 'map' },
+  { t: 'freunde', label: 'Freunde', icon: 'users' },
   { t: 'favoriten', label: 'Favoriten', icon: 'heart' }, { t: 'statistik', label: 'Statistik', icon: 'chart' },
 ];
 
@@ -40,7 +42,7 @@ export default function App() {
   // Beim ersten Hinzufügen eines Biers einmal fragen, ob eine KI hinterlegt werden soll.
   const startScan = (init: ScanInit = {}) => { if (!init.draft && kiFrageOffen()) setKiFrage(init); else openScan(init); };
 
-  const titles: Record<Tab, string> = { sammlung: 'Mein Bierpass', weltkarte: 'Meine Weltkarte', favoriten: 'Meine Favoriten', statistik: 'Meine Statistik' };
+  const titles: Record<Tab, string> = { sammlung: 'Mein Bierpass', weltkarte: 'Meine Weltkarte', freunde: 'Meine Freunde', favoriten: 'Meine Favoriten', statistik: 'Meine Statistik' };
 
   return (
     <>
@@ -66,6 +68,7 @@ export default function App() {
             {tab === 'favoriten' && <CollectionView key="fav" favoritesOnly onOpen={setDetail} onScan={() => startScan()} onOpenDraft={(d) => startScan({ draft: d })} />}
             {tab === 'weltkarte' && <MapView onOpen={setDetail} title={titles.weltkarte} />}
             {tab === 'statistik' && <StatsView onOpen={setDetail} />}
+            {tab === 'freunde' && <FreundeView />}
           </>
         )}
         {isArtifact && <p className="wrap note center pad">Claude-Vorschau: Fotos und Verkostungen liegen privat in deinem Claude-Konto. Für Kamera, Standort und Startbildschirm nutze die Webapp.</p>}

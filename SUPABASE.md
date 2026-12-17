@@ -36,3 +36,10 @@ Damit Bierangaben aller Konten als Vorschläge für alle erscheinen, einmal den 
 im SQL Editor ausführen. Geteilt werden nur Name, Brauerei, Stil, Alkohol, Land und Barcode – keine Bewertungen,
 Orte, Daten, Fotos oder Notizen, und die öffentliche Ansicht enthält keine Benutzer-ID. Ohne diesen Schritt
 funktioniert die App wie bisher, nur ohne gemeinsame Vorschläge.
+
+## Freunde, Freundeskarte und Liter-Vergleich (optional)
+
+Einmal den Inhalt von `supabase/freunde.sql` im SQL Editor ausführen. Danach wählt jede Person unter „Freunde“
+einen Benutzernamen, sucht andere per Benutzername und schickt Anfragen. Erst nach dem Annehmen sehen sich beide
+gegenseitig: Biername, Brauerei, Stil, Land, Datum, Stadt, Gebinde, Menge und Bewertung. Fotos, Notizen, Lokalnamen
+und E-Mail-Adressen bleiben privat. Die Freundschaft kann jede Seite jederzeit beenden.

@@ -3,6 +3,7 @@ import { beerAvg, stats, topBy } from '../lib/collection';
 import { countryName } from '../lib/countries';
 import { Flag, Icon, Score, toneOf } from './ui';
 import type { Beer, Tasting } from '../types';
+import { literSumme, literText } from '../lib/liter';
 
 function Thumb({ beer, t }: { beer: Beer; t?: Tasting }) {
   const p = t?.photos.front ?? t?.photos.back;
@@ -39,6 +40,7 @@ export function StatsView({ onOpen }: { onOpen(id: string): void }) {
   if (!st.tastings) return <div className="wrap content"><div className="empty"><Icon name="chart" size={40} /><h2>Noch keine Statistik</h2><p>Sobald du Biere erfasst, siehst du hier Stile, Länder und Städte.</p></div></div>;
   return (
     <div className="wrap">
+      <LiterKarte tastings={s.tastings} />
       <div className="statsGrid">
         <section className="paper"><h2>Am besten bewertet</h2>
           {best.length ? best.map(({ b, avg }) => (
@@ -61,5 +63,21 @@ export function StatsView({ onOpen }: { onOpen(id: string): void }) {
       </div>
       <p className="note">Die Rangliste und Verteilungen berücksichtigen alle {st.tastings} Verkostungen von {st.beers} {st.beers === 1 ? 'Bier' : 'Bieren'}. Stile und Länder zählen jedes Bier einmal, Orte jede Verkostung. Die Durchschnittsnote umfasst nur bewertete Einträge ({st.rated}).</p>
     </div>
+  );
+}
+
+function LiterKarte({ tastings }: { tastings: Tasting[] }) {
+  const e = tastings.map((t) => ({ date: t.date, ml: t.volumeMl }));
+  const g = literSumme(e, 'gesamt'), j = literSumme(e, 'jahr'), m = literSumme(e, 'monat');
+  return (
+    <section className="paper literkarte" aria-label="Getrunkene Liter">
+      <h2>Getrunkene Liter</h2>
+      <div className="literzahlen">
+        <div><b>{literText(g.liter)}</b><span>insgesamt</span></div>
+        <div><b>{literText(j.liter)}</b><span>dieses Jahr</span></div>
+        <div><b>{literText(m.liter)}</b><span>dieser Monat</span></div>
+      </div>
+      <p className="note">{g.mitMenge} {g.mitMenge === 1 ? 'Eintrag' : 'Einträge'} mit Menge{g.ohneMenge ? `, ${g.ohneMenge} ohne Mengenangabe (nicht mitgezählt – im Eintrag bei „Füllmenge“ ergänzen)` : ''}. Vergleich mit Freunden unter „Freunde“.</p>
+    </section>
   );
 }

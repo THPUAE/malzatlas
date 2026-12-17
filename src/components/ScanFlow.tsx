@@ -55,6 +55,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const [unerkannt, setUnerkannt] = useState(false);
   const [glasPopup, setGlasPopup] = useState<null | 'glas' | 'unerkannt'>(null);
   const [fassHit, setFassHit] = useState<{ hit: SearchHit | null; name: string } | null>(null);
+  const [fassMenge, setFassMenge] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const consentRef = useRef<((v: 'once' | 'always' | 'no') => void) | null>(null);
   const abortAll = () => { abortRef.current?.abort(); consentRef.current?.('no'); };
@@ -326,6 +327,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       form = { ...form, name: freiName, meta: { ...form.meta, name: { status: 'bestätigt', source: 'manuell', touched: true } } };
     }
     form = { ...form, container: 'fass', meta: { ...form.meta, container: { status: 'erkannt', source: 'manuell', evidence: 'Vom Fass gewählt' } } };
+    if (fassMenge && !form.meta.volumeText?.touched) form = { ...form, volumeText: `${fassMenge} ml`, meta: { ...form.meta, volumeText: { status: 'bestätigt', source: 'manuell', touched: true, evidence: 'Menge beim Glas gewählt' } } };
     if (!form.date) form = { ...form, date: todayLocal(), time: form.time || timeLocal(), meta: { ...form.meta, date: { status: 'erkannt', source: 'gerät', evidence: 'Zeitpunkt der Eingabe' } } };
     if (hit?.beerId) setLinkBeer(hit.beerId);
     setDraft((d) => ({ ...d, source: d.photos.front || d.photos.back ? d.source : 'manuell', form }));
@@ -414,6 +416,10 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
               onCamera={() => pick('front', 'kamera')} onGallery={() => pick('front', 'galerie')} onRotate={() => rotate('front')} onRemove={() => removePhoto('front')} />
           </div>
           {photoErr && <p className="warn" role="alert">{photoErr}</p>}
+          <fieldset className="mengewahl"><legend>Wie viel? <small>für deinen Liter-Zähler</small></legend>
+            <div className="chips">{[200, 300, 330, 400, 500, 1000].map((ml) => (
+              <button key={ml} type="button" className="mengechip" aria-pressed={fassMenge === ml} onClick={() => setFassMenge(fassMenge === ml ? null : ml)}>{ml >= 1000 ? `${ml / 1000} l` : `0,${String(ml / 10).padStart(2, '0').replace(/0$/, '')} l`}</button>))}</div>
+          </fieldset>
           <div className="scanButtons">
             <button type="button" className="primary" disabled={!!busySide} onClick={() => { void fassWahl(fassHit.hit, fassHit.hit ? '' : fassHit.name); }}><Icon name="check" size={19} />{draft.photos.front ? 'Weiter' : 'Ohne Foto weiter'}</button>
           </div>

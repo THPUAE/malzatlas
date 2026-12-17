@@ -13,6 +13,7 @@ import { buildGroups, type Group, type Item, type Mode } from '../lib/mapgroups'
 
 let dataBase = '';
 export function setMapDataBase(u: string) { dataBase = u; }
+export const mapDataBase = () => dataBase;
 
 /** Ringe, die die Datumsgrenze kreuzen, ohne Sprung zeichnen (sonst entstehen Linien quer über die Karte). */
 function unwrap(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
