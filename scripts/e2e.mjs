@@ -36,6 +36,15 @@ const detailName = async () => (await detail().locator('.detailname h2').textCon
 const field = (label) => page.getByRole('group', { name: label, exact: true });
 
 await page.goto(BASE);
+const kontoDlg = page.getByRole('dialog', { name: 'Konto anlegen und Biere sichern?' });
+await kontoDlg.waitFor({ timeout: 15000 }).catch(() => {});
+ok('Beim Öffnen ohne Konto: Frage nach einem Konto mit Registrier-Formular', await kontoDlg.isVisible() && await kontoDlg.getByRole('tab', { name: 'Konto erstellen', selected: true }).isVisible() && await kontoDlg.getByLabel('E-Mail').isVisible());
+await page.screenshot({ path: `${SHOTS}/00a-konto-frage.png` });
+await kontoDlg.getByRole('button', { name: 'Erstmal ohne Konto weiter' }).click();
+await page.reload();
+await page.locator('.numbers b').first().waitFor();
+await page.waitForTimeout(800);
+ok('„Erstmal ohne Konto“: Frage kommt nicht wieder', !(await kontoDlg.isVisible()));
 await page.locator('.numbers b').first().waitFor();
 await page.locator('li.card').nth(11).waitFor({ timeout: 15000 }).catch(() => {});
 await page.waitForFunction(() => [...document.querySelectorAll('.product')].filter((i) => i.complete && i.naturalWidth > 0).length >= 8, null, { timeout: 15000 }).catch(() => {});

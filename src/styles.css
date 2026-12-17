@@ -616,3 +616,11 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
   .literbox .segmented { width: 100%; } .literbox .segmented button { flex: 1; padding: 0 4px; font-size: .84rem; }
   #mobile button { font-size: .68rem; letter-spacing: -.04em; }
 }
+
+/* Konto-Abfrage beim Öffnen */
+.kontoprompt { display: grid; gap: 12px; }
+.kontoprompt .vorteile { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kontoprompt .vorteile li { display: flex; gap: 10px; align-items: flex-start; background: #f6f5ee; border-radius: 12px; padding: 10px 12px; line-height: 1.35; }
+.kontoprompt .vorteile svg { flex: none; color: var(--green); margin-top: 2px; }
+.kontoprompt .ohnekonto { justify-self: center; min-height: 44px; }
+.kontoprompt .note.small { font-size: .8rem; text-align: center; margin: 0; }

@@ -10,9 +10,9 @@ const since = (iso?: string) => {
   return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 };
 
-export function CloudAccount() {
+export function CloudAccount({ startMode = 'login', intro = true }: { startMode?: 'login' | 'neu'; intro?: boolean } = {}) {
   const s = useStore();
-  const [mode, setMode] = useState<'login' | 'neu'>('login');
+  const [mode, setMode] = useState<'login' | 'neu'>(startMode);
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -46,7 +46,7 @@ export function CloudAccount() {
   }
   return (
     <div className="cloud">
-      <p>Mit einem kostenlosen Malzatlas-Konto siehst du deinen Bierpass auf all deinen Geräten. Ohne Konto bleibt er nur in diesem Browser. Beim ersten Anmelden auf diesem Gerät werden deine bisherigen Einträge ins Konto übernommen.</p>
+      {intro && <p>Mit einem kostenlosen Malzatlas-Konto siehst du deinen Bierpass auf all deinen Geräten. Ohne Konto bleibt er nur in diesem Browser. Beim ersten Anmelden auf diesem Gerät werden deine bisherigen Einträge ins Konto übernommen.</p>}
       <div className="seg" role="tablist" aria-label="Konto">
         <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setNote(null); }}>Anmelden</button>
         <button type="button" role="tab" aria-selected={mode === 'neu'} onClick={() => { setMode('neu'); setNote(null); }}>Konto erstellen</button>
