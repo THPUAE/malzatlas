@@ -20,18 +20,20 @@ Regeln:
 - Herkunftsland nur, wenn eine Herkunft gedruckt ist ("Product of Belgium", "Brauerei ..., Deutschland"). Eine reine Vertriebs- oder Importeursadresse ist kein Brauort.
 - brewedAt nur, wenn ausdrücklich ein Brauort genannt ist ("gebraut in", "brewed in", Adresse der Brauerei).
 - "beleg" ist das kurze Textstück, aus dem du den Wert hast, "seite" ist "vorne" oder "hinten".
+- "motiv": "etikett", wenn ein Etikett, eine Flasche oder Dose mit Aufdruck zu sehen ist; "glas", wenn vor allem ein gefülltes Bierglas ohne lesbares Etikett zu sehen ist (ein Logo auf dem Glas zählt nicht als Etikett); sonst "sonstiges".
 - "varianten" nur, wenn mehrere konkrete Produkte plausibel sind (max. 3), jeweils mit dem unterscheidenden Merkmal.
 
 Antworte ausschließlich mit JSON in genau dieser Form:
 {"felder":{"name":F,"brewery":F,"variant":F,"style":F,"abv":F,"volume":F,"barcode":F,"originCountry":F,"brewedAt":F,"bottler":F,"importer":F,"ingredients":F,"plato":F},
  "varianten":[{"label":"...","unterscheidung":"...","werte":{"name":"...","variant":"...","abv":"..."}}],
+ "motiv":"etikett|glas|sonstiges",
  "hinweis":"..."}
 wobei F entweder null ist oder {"wert":"...","beleg":"...","seite":"vorne|hinten","unsicher":true|false}.`;
 
 interface F { wert?: string; beleg?: string; seite?: string; unsicher?: boolean }
-interface RawResult { felder?: Record<string, F | null>; varianten?: { label?: string; unterscheidung?: string; werte?: Record<string, string> }[]; hinweis?: string }
+interface RawResult { felder?: Record<string, F | null>; varianten?: { label?: string; unterscheidung?: string; werte?: Record<string, string> }[]; hinweis?: string; motiv?: string }
 
-export interface AnalysisResult { suggestions: Suggestion[]; candidates: Candidate[]; note?: string }
+export interface AnalysisResult { suggestions: Suggestion[]; candidates: Candidate[]; note?: string; motiv?: 'etikett' | 'glas' | 'sonstiges' }
 
 const MAP: Record<string, Suggestion['field']> = { name: 'name', brewery: 'brewery', variant: 'variant', style: 'style', abv: 'abvText', volume: 'volumeText', barcode: 'barcode', brewedAt: 'brewedAtText', ingredients: 'ingredients', plato: 'plato' };
 
@@ -62,7 +64,8 @@ export function toSuggestions(raw: unknown): AnalysisResult {
     label: String(v.label).slice(0, 80), distinguishing: String(v.unterscheidung ?? '').slice(0, 160),
     values: { name: v.werte?.name, variant: v.werte?.variant, abvText: v.werte?.abv },
   }));
-  return { suggestions: out, candidates, note: typeof r.hinweis === 'string' ? r.hinweis.slice(0, 300) : undefined };
+  const motiv = r.motiv === 'glas' || r.motiv === 'etikett' || r.motiv === 'sonstiges' ? r.motiv : undefined;
+  return { suggestions: out, candidates, note: typeof r.hinweis === 'string' ? r.hinweis.slice(0, 300) : undefined, motiv };
 }
 
 export interface AnalysisAvailability { available: boolean; provider: string; reason?: string }

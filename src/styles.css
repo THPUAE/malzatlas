@@ -560,3 +560,12 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .glaswahl:hover { background: #ffefc4; }
 .glaswahl.hinweis { margin-bottom: 18px; }
 .falschesbier { margin: -4px 0 10px; }
+
+/* Hinweis-Popup: Glas fotografiert / kein Etikett erkannt */
+.overlay.glaspopup { z-index: 4000; }
+.glaspopup .sheet { max-width: 420px; text-align: center; padding: 24px 22px 20px; }
+.glaspopup h2 { margin: 8px 0 8px; font-size: 1.25rem; }
+.glaspopup p { margin: 0 0 18px; line-height: 1.45; }
+.glaspopup-icon { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--gold, #f2b705); color: #2b1d00; }
+.glaspopup-btns { display: flex; flex-direction: column; gap: 10px; }
+.glaspopup-btns button { justify-content: center; width: 100%; }

@@ -26,7 +26,11 @@ async function gallery(files) {
   await page.locator('.shot img').first().waitFor();
   await page.waitForFunction((n) => document.querySelectorAll('.shot img').length >= n, files.length);
 }
-async function analyse() { await page.getByRole('button', { name: 'Etiketten lesen' }).click(); await page.locator('form.review').waitFor({ timeout: 90000 }); }
+async function analyse({ keepPopup = false } = {}) {
+  await page.getByRole('button', { name: 'Etiketten lesen' }).click(); await page.locator('form.review').waitFor({ timeout: 90000 });
+  const pop = page.getByRole('alertdialog');
+  if (!keepPopup && await pop.isVisible().catch(() => false)) { console.log('  (Glas-Hinweis geschlossen)'); await pop.getByRole('button', { name: /Selbst ausfüllen|Trotzdem/ }).click(); }
+}
 const detail = () => page.getByRole('dialog', { name: 'Verkostung', exact: true });
 const detailName = async () => (await detail().locator('.detailname h2').textContent())?.trim();
 const field = (label) => page.getByRole('group', { name: label, exact: true });
@@ -292,7 +296,9 @@ await page.route('https://generativelanguage.googleapis.com/**', async (route) =
   const parts = body.contents?.[0]?.parts ?? [];
   geminiCalls.push({ key: req.headers()['x-goog-api-key'], url: req.url(), bilder: parts.filter((p) => p.inline_data).length });
   if (req.headers()['x-goog-api-key'] !== 'TEST-SCHLUESSEL') return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"code":400,"message":"API key not valid"}}' });
-  const text = parts.some((p) => p.inline_data)
+  const text = parts.some((p) => p.inline_data) && parts.filter((p) => p.inline_data).length === 1
+    ? JSON.stringify({ felder: { name: { wert: 'Rothaus', beleg: 'Logo auf dem Glas', seite: 'vorne', unsicher: true } }, varianten: [], motiv: 'glas' })
+    : parts.some((p) => p.inline_data)
     ? JSON.stringify({ felder: { name: { wert: 'Duvel', beleg: 'DUVEL', seite: 'vorne', unsicher: false }, brewery: { wert: 'Duvel Moortgat', seite: 'hinten' }, plato: { wert: '17', beleg: '17 °P', seite: 'hinten' } }, varianten: [], hinweis: 'Belgisches Starkbier' })
     : 'OK';
   return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] }) });
@@ -321,6 +327,18 @@ const gcall = geminiCalls.at(-1);
 ok('Gemini: Fotos gehen mit dem eigenen Schlüssel direkt an Google', gcall?.key === 'TEST-SCHLUESSEL' && gcall?.bilder === 2 && gcall.url.includes('gemini-3.5-flash-lite:generateContent'), JSON.stringify(gcall));
 await page.getByRole('button', { name: /^Mehr Angaben/ }).click();
 ok('Gemini: Antwort füllt zusätzliche Felder (Stammwürze)', (await field('Stammwürze (°P)').locator('input').inputValue()) === '17', await field('Stammwürze (°P)').locator('input').inputValue());
+await page.getByRole('button', { name: 'Verwerfen' }).click();
+await page.goto(BASE + '#sammlung');
+await openScan();
+await gallery(['glas-ohne-etikett.jpg']);
+await page.getByRole('button', { name: 'Etiketten lesen' }).click();
+await page.getByRole('button', { name: 'Diesmal erlauben' }).click({ timeout: 90000 });
+await page.locator('form.review').waitFor({ timeout: 90000 });
+const kiPop = page.getByRole('alertdialog', { name: 'Sieht nach einem Glas aus' });
+ok('KI erkennt ein Glas: Popup empfiehlt „Im Glas / vom Fass“', await kiPop.isVisible().catch(() => false));
+await page.screenshot({ path: `${SHOTS}/15d-ki-glas-popup.png` });
+await kiPop.getByRole('button', { name: 'Trotzdem so weitermachen' }).click();
+ok('„Trotzdem so weitermachen“ schließt das Popup', !(await kiPop.isVisible().catch(() => false)));
 await page.getByRole('button', { name: 'Verwerfen' }).click();
 await page.unroute('https://generativelanguage.googleapis.com/**');
 await page.evaluate(() => localStorage.removeItem('malzatlas.ki'));
@@ -363,7 +381,12 @@ await page.getByRole('button', { name: 'Verwerfen' }).click();
 await page.goto(BASE + '#sammlung');
 await openScan();
 await gallery(['glas-ohne-etikett.jpg']);
-await analyse();
+await analyse({ keepPopup: true });
+const glasPop = page.getByRole('alertdialog', { name: 'Kein Etikett erkannt' });
+ok('Nicht erkanntes Foto: Popup empfiehlt „Im Glas / vom Fass“', await glasPop.isVisible().catch(() => false));
+await page.screenshot({ path: `${SHOTS}/15b-glas-popup.png` });
+await page.keyboard.press('Escape');
+ok('Escape schließt nur das Popup, der Scan bleibt offen', !(await glasPop.isVisible().catch(() => false)) && (await page.locator('form.review').isVisible()));
 const hinweis = page.getByRole('button', { name: /Bier nicht erkannt\? Im Glas oder vom Fass/ });
 ok('Nicht erkanntes Glasfoto: Hinweis auf die Suche erscheint', await hinweis.isVisible().catch(() => false));
 await page.screenshot({ path: `${SHOTS}/15c-nicht-erkannt.png` });
@@ -377,6 +400,14 @@ if (await hinweis.count()) {
   ok('Suche ersetzt den falsch gelesenen Namen', /Tripel Karmeliet/.test(await field('Biername').locator('input').inputValue()), await field('Biername').locator('input').inputValue());
   await page.getByRole('button', { name: 'Verwerfen' }).click();
 }
+await page.goto(BASE + '#sammlung');
+await openScan();
+await gallery(['glas-ohne-etikett.jpg']);
+await analyse({ keepPopup: true });
+await page.getByRole('alertdialog').getByRole('button', { name: /per Namen suchen/ }).click();
+ok('Popup-Knopf öffnet die Namenssuche', await page.getByLabel('Biername oder Brauerei').isVisible().catch(() => false));
+await page.getByRole('button', { name: 'Schließen' }).first().click();
+await page.getByRole('button', { name: /Verwerfen|Entwurf verwerfen/ }).first().click({ timeout: 3000 }).catch(() => undefined);
 
 // ---- Profilbild
 await page.goto(BASE + '#profil');

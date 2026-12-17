@@ -53,6 +53,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const [linkBeer, setLinkBeer] = useState<string | 'neu' | null>(draft.beerId ?? null);
   const [locNote, setLocNote] = useState('');
   const [unerkannt, setUnerkannt] = useState(false);
+  const [glasPopup, setGlasPopup] = useState<null | 'glas' | 'unerkannt'>(null);
   const [fassHit, setFassHit] = useState<{ hit: SearchHit | null; name: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const consentRef = useRef<((v: 'once' | 'always' | 'no') => void) | null>(null);
@@ -135,6 +136,8 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     const useOcr = ocrAvailable() && ocrEnabled();
     const dbP = loadBeerDb(); // Bierdatenbank parallel laden
     let ocrText = '';
+    let kiGlas = false;
+    setGlasPopup(null);
     const plan: Step[] = [
       { label: 'Aufnahmedaten werden gelesen', state: 'wartet' },
       { label: 'Ort wird ermittelt', state: 'wartet' },
@@ -245,6 +248,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
               const res = await analyzeImages(imgs, ac.signal);
               form = applySuggestions(form, res.suggestions);
               if (res.candidates.length > 1) form = { ...form, candidates: res.candidates };
+              kiGlas = res.motiv === 'glas';
               d = { ...d, form }; setDraft(d); read = true;
               upd(3, 'fertig', res.note ? `KI: ${res.note}` : 'KI-Bildanalyse');
             } else upd(3, read ? 'fertig' : 'übersprungen', read ? 'Lokale Texterkennung' : 'Nur lokale Auswertung gewählt');
@@ -279,7 +283,9 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       upd(5, 'läuft');
       const rf = refineForm(form, lexiconFor(s.beers), ocrText, db);
       form = { ...rf.form, rawText: ocrText.trim().slice(0, 6000) || undefined };
-      setUnerkannt(!rf.match && (!form.name.trim() || form.meta.name?.source === 'texterkennung'));
+      const nichtErkannt = !rf.match && (!form.name.trim() || form.meta.name?.source === 'texterkennung');
+      setUnerkannt(nichtErkannt || kiGlas);
+      if (!isEdit && !retasteB && (nichtErkannt || kiGlas)) setGlasPopup(kiGlas ? 'glas' : 'unerkannt');
       upd(5, 'fertig', rf.match ? `Erkannt als „${rf.match.name}“${rf.match.source === 'bierdatenbank' ? ' (Bierdatenbank)' : ''} – Angaben ergänzt, bitte prüfen` : rf.corrections.length ? `${rf.corrections.length} Schreibweise${rf.corrections.length > 1 ? 'n' : ''} korrigiert` : 'Kein bekanntes Bier gefunden – Angaben wie gelesen');
       d = { ...d, form, analysisPending: pending };
     } catch (e) {
@@ -468,6 +474,9 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
         </div>
       )}
 
+      {stage === 'pruefen' && glasPopup && (
+        <GlasHinweis art={glasPopup} onFass={() => { setGlasPopup(null); setStage('fass'); }} onWeiter={() => setGlasPopup(null)} />
+      )}
       {stage === 'pruefen' && unerkannt && !isEdit && (
         <button type="button" className="glaswahl hinweis" onClick={() => setStage('fass')}>
           <span className="glasicon"><Icon name="beer" size={24} /></span>
@@ -490,6 +499,33 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
         />
       )}
     </Modal>
+  );
+}
+
+/** Hinweis nach dem Etikett-Scan: Bier nicht erkannt oder (laut KI) ein Glas fotografiert. */
+function GlasHinweis({ art, onFass, onWeiter }: { art: 'glas' | 'unerkannt'; onFass(): void; onWeiter(): void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    // Escape schließt nur diesen Hinweis, nicht den ganzen Scan
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onWeiter(); } };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="overlay glaspopup" role="alertdialog" aria-modal="true" aria-labelledby="glaspopup-t" aria-describedby="glaspopup-d">
+      <div className="sheet">
+        <div className="glaspopup-icon"><Icon name="beer" size={34} /></div>
+        <h2 id="glaspopup-t">{art === 'glas' ? 'Sieht nach einem Glas aus' : 'Kein Etikett erkannt'}</h2>
+        <p id="glaspopup-d">{art === 'glas'
+          ? 'Auf dem Foto ist ein Bierglas ohne lesbares Etikett. Für einen sicheren Eintrag gehe über „Im Glas oder vom Fass“: Du suchst das Bier per Namen, dein Foto bleibt als Glasfoto erhalten.'
+          : 'Hast du ein Glas fotografiert? Dann gehe für einen sicheren Eintrag über „Im Glas oder vom Fass“: Du suchst das Bier per Namen, dein Foto bleibt als Glasfoto erhalten.'}</p>
+        <div className="glaspopup-btns">
+          <button ref={ref} type="button" className="primary" onClick={onFass}><Icon name="search" size={18} />Im Glas / vom Fass – per Namen suchen</button>
+          <button type="button" className="soft" onClick={onWeiter}>{art === 'glas' ? 'Trotzdem so weitermachen' : 'Selbst ausfüllen'}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
