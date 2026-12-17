@@ -43,10 +43,26 @@ export async function indexedDbRepo(name = 'malzatlas'): Promise<Repo> {
     async deleteBeer(id) { await db.delete('beers', id); },
     async deleteTasting(id) { await db.delete('tastings', id); },
     async deleteDraft(id) { await db.delete('drafts', id); },
-    async putPhoto(id, blob) { await db.put('photos', blob, id); },
-    async getPhoto(id) { return db.get('photos', id); },
+    // Safari (v. a. iPhone, privates Surfen) kann Blobs teils nicht in IndexedDB ablegen
+    // („Error preparing Blob/File data to be stored in object store“). Fotos werden deshalb
+    // als ArrayBuffer mit Dateityp gespeichert; ältere Einträge als Blob bleiben lesbar.
+    async putPhoto(id, blob) { await db.put('photos', { t: blob.type || 'image/jpeg', b: await bufferOf(blob) } satisfies StoredPhoto, id); },
+    async getPhoto(id) { return toBlob(await db.get('photos', id)); },
     async deletePhoto(id) { await db.delete('photos', id); },
   };
+}
+
+interface StoredPhoto { t: string; b: ArrayBuffer }
+async function bufferOf(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer();
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as ArrayBuffer); r.onerror = () => rej(r.error); r.readAsArrayBuffer(blob); });
+}
+function toBlob(v: unknown): Blob | undefined {
+  if (!v) return undefined;
+  if (v instanceof Blob) return v;
+  const o = v as Partial<StoredPhoto>;
+  if (o.b && typeof (o.b as ArrayBuffer).byteLength === 'number') return new Blob([o.b], { type: o.t || 'image/jpeg' });
+  return undefined;
 }
 
 // ---------------- Arbeitsspeicher (Beispielansicht, Tests)
