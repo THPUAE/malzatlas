@@ -6,7 +6,8 @@ import { isArtifact } from './platform';
 import { isValidGtin } from '../lib/gtin';
 
 const KEY = 'malzatlas.off';
-export const offEnabled = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+// Standardmäßig an: Gesendet wird nur die Barcode-Nummer (keine Fotos, keine Orte). Abschaltbar im Profil.
+export const offEnabled = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
 export const setOffEnabled = (v: boolean) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* */ } };
 export const offAvailable = () => !isArtifact;
 

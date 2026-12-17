@@ -120,7 +120,7 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
         <h3>Etiketten lesen</h3>
         <p>{isArtifact ? 'In Claude liest die Claude-Bildanalyse deine Etiketten (nach Freigabe, ohne GPS- und EXIF-Daten).' : 'Die Texterkennung läuft direkt auf diesem Gerät. Danach gleicht Malzatlas Namen, Brauerei und Stil mit deiner Sammlung und dem eingebauten Katalog ab, korrigiert Lesefehler und ergänzt bekannte Angaben.'}</p>
         {ocrAvailable() && <label className="switch"><input type="checkbox" checked={ocr} onChange={(e) => { setOcr(e.target.checked); setOcrEnabled(e.target.checked); }} /> Texterkennung auf dem Gerät</label>}
-        {offAvailable() && <label className="switch"><input type="checkbox" checked={off} onChange={(e) => { setOff(e.target.checked); setOffEnabled(e.target.checked); }} /> Barcode bei Open Food Facts nachschlagen (sendet nur die Nummer)</label>}
+        {offAvailable() && <label className="switch"><input type="checkbox" checked={off} onChange={(e) => { setOff(e.target.checked); setOffEnabled(e.target.checked); }} /> Barcode bei Open Food Facts nachschlagen (sendet nur die Nummer, standardmäßig an)</label>}
         <p className="note">{isArtifact ? "Claude-Freigabe" : "KI-Freigabe"}: <strong>{consent === 'always' ? 'immer erlaubt' : 'jedes Mal fragen'}</strong> {consent === 'always' && <button type="button" className="linkbtn" onClick={() => { try { localStorage.removeItem('malzatlas.aiConsent'); } catch { /* */ } setConsent(''); }}>Zurücksetzen</button>}</p>
         {!isArtifact && (
           <KiSetup focus={focusKi} />

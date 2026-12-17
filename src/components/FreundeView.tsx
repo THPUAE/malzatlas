@@ -14,7 +14,7 @@ import {
   anfragen, annehmen, entfernen, FreundeFehler, freundeBiere, freundschaften, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
   type FreundBier, type Freundschaft, type Nutzer,
 } from '../services/freunde';
-import { mapDataBase } from './MapView';
+import { mapDataBase, unwrap } from './MapView';
 
 const FARBEN = ['#c0392b', '#2471a3', '#7d3c98', '#d68910', '#148f77', '#a04000', '#2e4053', '#b03a2e', '#1e8449', '#6c3483'];
 export const farbeVon = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return FARBEN[h % FARBEN.length]; };
@@ -150,10 +150,10 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
   const mitOrt = useMemo(() => biere.filter((b) => typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'), [biere]);
   useEffect(() => {
     if (!el.current || map.current) return;
-    const m = L.map(el.current, { worldCopyJump: true, zoomControl: false, minZoom: 1, maxZoom: 12, zoomSnap: 0.25 }).setView([30, 10], 2);
+    const m = L.map(el.current, { worldCopyJump: true, zoomControl: false, minZoom: 1, maxZoom: 12, zoomSnap: 0.25, maxBounds: [[-85, -400], [85, 400]], maxBoundsViscosity: 0.8 }).setView([30, 10], 2);
     L.control.zoom({ position: 'topright' }).addTo(m); m.attributionControl.setPrefix(false);
     fetch(mapDataBase() + 'data/countries-50m.json').then((r) => r.json()).then((topo) => {
-      L.geoJSON(feature(topo, topo.objects.countries) as unknown as GeoJSON.FeatureCollection, { style: { color: '#b4c2a4', weight: 0.8, fillColor: '#eef0dc', fillOpacity: 1 }, interactive: false, attribution: 'Natural Earth · Leaflet' }).addTo(m).bringToBack();
+      L.geoJSON(unwrap(feature(topo, topo.objects.countries) as unknown as GeoJSON.FeatureCollection), { style: { color: '#b4c2a4', weight: 0.8, fillColor: '#eef0dc', fillOpacity: 1 }, interactive: false, attribution: 'Natural Earth · Leaflet' }).addTo(m).bringToBack();
     }).catch(() => undefined);
     layer.current = L.markerClusterGroup({ animate: false, showCoverageOnHover: false, maxClusterRadius: 44, iconCreateFunction: (c) => L.divIcon({ html: `<span>${c.getChildCount()}</span>`, className: 'cluster', iconSize: [44, 44] }) }).addTo(m);
     map.current = m;

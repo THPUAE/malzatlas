@@ -16,7 +16,7 @@ export function setMapDataBase(u: string) { dataBase = u; }
 export const mapDataBase = () => dataBase;
 
 /** Ringe, die die Datumsgrenze kreuzen, ohne Sprung zeichnen (sonst entstehen Linien quer über die Karte). */
-function unwrap(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
+export function unwrap(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
   const ring = (r: number[][]) => { const out: number[][] = []; let off = 0; r.forEach((pt, i) => { if (i) { const d = pt[0] - r[i - 1][0]; if (d > 180) off -= 360; else if (d < -180) off += 360; } out.push([pt[0] + off, pt[1]]); }); return out; };
   for (const f of fc.features) {
     const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;

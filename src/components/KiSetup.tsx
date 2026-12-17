@@ -64,6 +64,7 @@ export function KiSetup({ focus = false }: { focus?: boolean }) {
           </label>
         </details>
         <div className="actions">
+          <p className="note einwilligung">Mit „Speichern und testen“ erlaubst du, dass Malzatlas beim Scannen verkleinerte Etikettenfotos (ohne GPS- und EXIF-Daten) an Google sendet. Du wirst dann nicht bei jedem Scan erneut gefragt. Widerruf jederzeit mit „Schlüssel entfernen“.</p>
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Wird getestet …' : 'Speichern und testen'}</button>
           {aktiv && <button type="button" className="soft" onClick={entfernen}>Schlüssel entfernen</button>}
         </div>

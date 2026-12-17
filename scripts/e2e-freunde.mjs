@@ -20,7 +20,8 @@ const biereVon = {
 const sichtbar = () => freunde.filter((f) => f.angenommen && (f.von === ME || f.an === ME)).flatMap((f) => biereVon[f.von === ME ? f.an : f.von] ?? []);
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'de-DE', isMobile: true, hasTouch: true });
+const W = Number(process.env.W || 390);
+const ctx = await browser.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 2, locale: 'de-DE', isMobile: W < 800, hasTouch: W < 800 });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -105,7 +106,7 @@ await page.getByRole('heading', { name: 'Deine Freunde (1)' }).waitFor();
 ok('Freundschaft beenden entfernt beide Richtungen', !freunde.some((f) => f.von === C || f.an === C));
 // Statistik: eigene Liter
 await page.getByRole('button', { name: 'Statistik' }).last().click();
-ok('Mobile Leiste hat 6 Knöpfe inkl. Freunde', (await page.locator('#mobile button').count()) === 6 && await page.locator('#mobile').getByRole('button', { name: 'Freunde' }).isVisible());
+if (W < 800) ok('Mobile Leiste hat 6 Knöpfe inkl. Freunde', (await page.locator('#mobile button').count()) === 6 && await page.locator('#mobile').getByRole('button', { name: 'Freunde' }).isVisible());
 await page.screenshot({ path: `${SHOTS}/23-mobile-leiste.png` });
 ok('Keine JavaScript-Fehler', errors.length === 0, errors.slice(0, 3).join(' | '));
 const failed = results.filter((r) => !r.ok);

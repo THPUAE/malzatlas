@@ -138,9 +138,11 @@ export function getKi(): KiConfig | null {
 }
 export function setKi(v: KiConfig | null) {
   try {
-    if (!v) { localStorage.removeItem(KI_KEY); return; }
+    if (!v) { localStorage.removeItem(KI_KEY); localStorage.removeItem('malzatlas.aiConsent'); return; }
     localStorage.setItem(KI_KEY, JSON.stringify({ anbieter: v.anbieter, schluessel: v.schluessel.trim(), modell: v.modell?.trim() || undefined }));
     localStorage.setItem(KI_FRAGE_KEY, 'eingerichtet');
+    // Wer Gemini selbst einrichtet, hat dem Senden der Etikettenfotos an Google zugestimmt (Hinweis steht direkt am Knopf).
+    localStorage.setItem('malzatlas.aiConsent', 'always');
   } catch { /* */ }
 }
 

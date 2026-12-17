@@ -585,7 +585,7 @@ dt { color: #5d6e63; text-align: left; } dd { font-weight: 600; overflow-wrap: a
 .freunde .kopf h2 { margin: 0; }
 .freunde h3 { font-size: 1rem; margin: 18px 0 8px; color: var(--green); }
 .fkarte { height: clamp(300px, 52dvh, 560px); position: relative; border-radius: 12px; overflow: hidden; }
-.fkarte .canvas { position: absolute; inset: 0; }
+.fkarte .canvas { position: absolute; inset: 0; background: #c3dfdf; }
 .fpin span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 800; font-size: .78rem; border: 3px solid #fffdf6; box-shadow: 0 2px 6px #0004; }
 .fpop { display: grid; gap: 2px; min-width: 150px; } .fpop b { color: #7a8a80; font-size: .8rem; } .fpop strong { font-size: 1rem; color: var(--green); } .fpop small { color: #556; }
 .fav { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 800; font-size: .76rem; }
