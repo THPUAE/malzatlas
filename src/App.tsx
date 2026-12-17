@@ -13,6 +13,7 @@ import { isArtifact } from './services/platform';
 import { useAccount } from './services/account';
 import { kiFrageOffen } from './services/analysis';
 import { KiPrompt } from './components/KiPrompt';
+import { Datenschutz } from './components/Datenschutz';
 import { KontoPrompt, kontoFrageOffen } from './components/KontoPrompt';
 import { useProfilbild } from './services/avatar';
 
@@ -34,14 +35,15 @@ export default function App() {
   const [detail, setDetail] = useState<string | null>(null);
   const [scan, setScan] = useState<ScanInit | null>(null);
   const [profile, setProfile] = useState(() => location.hash === '#profil');
-  useEffect(() => { const f = () => { if (location.hash === '#profil') setProfile(true); else { setProfile(false); setTab(readHash()); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const [ds, setDs] = useState(() => location.hash === '#datenschutz');
+  useEffect(() => { const f = () => { if (location.hash === '#datenschutz') { setDs(true); return; } if (location.hash === '#profil') setProfile(true); else { setProfile(false); setTab(readHash()); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const go = (t: Tab) => { setTab(t); try { history.replaceState(null, '', '#' + t); } catch { location.hash = t; } window.scrollTo(0, 0); };
   // Scannen führt immer in deine eigene Sammlung – die Beispielansicht wird dafür verlassen.
   const [kiFrage, setKiFrage] = useState<ScanInit | null>(null);
   const [kiFokus, setKiFokus] = useState(false);
   // Beim Öffnen einmal fragen, ob ein Konto angelegt werden soll (bis angemeldet oder abgelehnt).
   const [kontoFrage, setKontoFrage] = useState(false);
-  useEffect(() => { if (s.ready && !s.session && !profile && location.hash !== '#profil' && kontoFrageOffen()) setKontoFrage(true); }, [s.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (s.ready && !s.session && !profile && location.hash !== '#profil' && location.hash !== '#datenschutz' && kontoFrageOffen()) setKontoFrage(true); }, [s.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const openScan = (init: ScanInit) => { if (s.sampleMode) s.setSampleMode(false); setScan(init); };
   // Beim ersten Hinzufügen eines Biers einmal fragen, ob eine KI hinterlegt werden soll.
   const startScan = (init: ScanInit = {}) => { if (!init.draft && kiFrageOffen()) setKiFrage(init); else openScan(init); };
@@ -93,6 +95,7 @@ export default function App() {
       <div className="toasts" aria-live="polite">
         {s.toasts.map((t) => <div key={t.id} className="toast">{t.text}{t.action && <button type="button" className="linkbtn" onClick={() => { t.action!.run(); s.dismiss(t.id); }}>{t.action.label}</button>}</div>)}
       </div>
+      {ds && <Modal title="Datenschutzhinweise" onClose={() => { setDs(false); try { history.replaceState(null, '', '#' + tab); } catch { /* */ } }}><Datenschutz /></Modal>}
     </>
   );
 }

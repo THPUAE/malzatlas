@@ -140,6 +140,7 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
         )}
       </section>
 
+      <p className="note center"><a href="#datenschutz">Datenschutzhinweise</a></p>
       <details>
         <summary>Daten und Bildnachweise</summary>
         <p>Ortsdaten: GeoNames (CC BY 4.0). Länderumrisse: Natural Earth (gemeinfrei). Stilnamen: BJCP 2021. Flaggen: flag-icons (MIT). Schriften: Fraunces und DM Sans (SIL OFL). Texterkennung: Tesseract (Apache 2.0). Bierdatenbank: © Open-Food-Facts-Mitwirkende, Open Database License (ODbL), ergänzt um Wikidata (CC0) – rund 27.000 Biere, dazu die gemeinsame Bierdatenbank der Malzatlas-Konten. Die Angaben pflegen Freiwillige und gelten deshalb nur als Vorschlag.</p>

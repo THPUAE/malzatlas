@@ -40,6 +40,13 @@ const kontoDlg = page.getByRole('dialog', { name: 'Konto anlegen und Biere siche
 await kontoDlg.waitFor({ timeout: 15000 }).catch(() => {});
 ok('Beim Öffnen ohne Konto: Frage nach einem Konto mit Registrier-Formular', await kontoDlg.isVisible() && await kontoDlg.getByRole('tab', { name: 'Konto erstellen', selected: true }).isVisible() && await kontoDlg.getByLabel('E-Mail').isVisible());
 await page.screenshot({ path: `${SHOTS}/00a-konto-frage.png` });
+await kontoDlg.getByRole('link', { name: 'Datenschutzhinweisen' }).click();
+const dsDlg = page.getByRole('dialog', { name: 'Datenschutzhinweise' });
+await dsDlg.waitFor();
+ok('Datenschutzhinweise beim Registrieren verlinkt, mit Verantwortlichem und Region', await dsDlg.getByText('Tim Holtmann').isVisible() && await dsDlg.getByText(/eu-central-1/).isVisible());
+await page.screenshot({ path: `${SHOTS}/00b-datenschutz.png` });
+await dsDlg.getByRole('button', { name: 'Schließen' }).click();
+ok('Nach dem Schließen ist die Konto-Frage noch offen', await kontoDlg.isVisible());
 await kontoDlg.getByRole('button', { name: 'Erstmal ohne Konto weiter' }).click();
 await page.reload();
 await page.locator('.numbers b').first().waitFor();

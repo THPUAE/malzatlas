@@ -624,3 +624,10 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 .kontoprompt .vorteile svg { flex: none; color: var(--green); margin-top: 2px; }
 .kontoprompt .ohnekonto { justify-self: center; min-height: 44px; }
 .kontoprompt .note.small { font-size: .8rem; text-align: center; margin: 0; }
+
+/* Datenschutzhinweise */
+.datenschutz h3 { font-size: 1.05rem; margin: 18px 0 6px; color: var(--green); }
+.datenschutz p, .datenschutz li { line-height: 1.5; }
+.datenschutz ul { padding-left: 20px; display: grid; gap: 6px; }
+.datenschutz a, .dshinweis a, p.center a { color: var(--green); font-weight: 650; text-decoration: underline; }
+.dshinweis { margin: 4px 0 0; font-size: .82rem; }

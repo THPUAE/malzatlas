@@ -56,6 +56,7 @@ export function CloudAccount({ startMode = 'login', intro = true }: { startMode?
         <label className="field"><span>Passwort{mode === 'neu' ? ' (mind. 6 Zeichen)' : ''}</span><input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
         <div className="actions">
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Bitte warten …' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</button>
+          {mode === 'neu' && <p className="note dshinweis">Wie deine Daten verarbeitet werden, steht in den <a href="#datenschutz">Datenschutzhinweisen</a>.</p>}
           {mode === 'login' && <button type="button" className="linkish" disabled={busy || !email.includes('@')} onClick={() => void run(() => resetPassword(email.trim()))}>Passwort vergessen?</button>}
         </div>
       </form>
