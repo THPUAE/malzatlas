@@ -631,3 +631,7 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 .datenschutz ul { padding-left: 20px; display: grid; gap: 6px; }
 .datenschutz a, .dshinweis a, p.center a { color: var(--green); font-weight: 650; text-decoration: underline; }
 .dshinweis { margin: 4px 0 0; font-size: .82rem; }
+
+/* Ausgewählter Ort direkt auf der Karte (Handy und Vollbild); am Computer steht die Liste rechts daneben */
+.canvasWrap:not(.full) .fullsel { max-height: 72%; }
+@media (min-width: 851px) { .canvasWrap:not(.full) .fullsel { display: none; } }

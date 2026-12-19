@@ -65,9 +65,20 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
         L.geoJSON(geo, { style: { color: '#b4c2a4', weight: 0.8, fillColor: '#eef0dc', fillOpacity: 1 }, interactive: false, attribution: 'Natural Earth · GeoNames · Leaflet' }).addTo(m);
       }).catch(() => setTileNote('Länderumrisse nicht geladen.'));
       layer.current = L.markerClusterGroup({
-        showCoverageOnHover: false, maxClusterRadius: 48,
+        showCoverageOnHover: false, maxClusterRadius: 48, zoomToBoundsOnClick: false,
         iconCreateFunction: (c) => L.divIcon({ html: `<span>${c.getChildCount()}</span>`, className: 'cluster', iconSize: [46, 46] }),
       }).addTo(m);
+      // Tipp auf einen Kreis mit Zahl: alle Biere darin auflisten und hineinzoomen
+      layer.current.on('clusterclick', (e: L.LeafletEvent) => {
+        const cl = (e as L.LeafletEvent & { layer: L.MarkerCluster }).layer;
+        const gs: Group[] = cl.getAllChildMarkers().map((x: L.Marker) => (x as L.Marker & { grp?: Group }).grp).filter((x: Group | undefined): x is Group => !!x);
+        if (gs.length) {
+          const labels: string[] = [...new Set(gs.map((x) => x.label))];
+          const items = gs.flatMap((x) => x.items);
+          setSel({ key: 'cluster:' + gs.map((x) => x.key).join(','), label: labels.length === 1 ? labels[0] : `${labels.length} Orte`, sub: labels.length === 1 ? gs[0].sub : labels.slice(0, 4).join(', ') + (labels.length > 4 ? ' …' : ''), lat: cl.getLatLng().lat, lon: cl.getLatLng().lng, items, exact: gs.every((x) => x.exact) });
+        }
+        if (m.getZoom() < m.getMaxZoom()) cl.zoomToBounds({ padding: [40, 40] }); else cl.spiderfy();
+      });
     } catch (e) { setMapErr(`Die Karte konnte nicht geladen werden (${(e as Error).message}). Hier ist die Ortsliste.`); }
     return () => { map.current?.remove(); map.current = null; layer.current = null; };
   }, []);
@@ -83,6 +94,7 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
       const img = url ? `<img class="${it.beer.image ? 'product' : 'photo'}" src="${esc(url)}" alt="">` : '';
       const html = `<div class="locmarker ${g.exact ? '' : 'approx'}"><div class="beermarker" style="--tone:${toneOf(it.beer)}">${img}</div>${count > 1 ? `<b>${count}</b>` : ''}</div>`;
       const mk = L.marker([g.lat, g.lon], { icon: L.divIcon({ html, className: 'mk', iconSize: [52, 60], iconAnchor: [26, 58] }), title: `${g.label}: ${count} ${count === 1 ? 'Eintrag' : 'Einträge'}`, keyboard: true, alt: g.label });
+      (mk as L.Marker & { grp?: Group }).grp = g;
       mk.on('click', () => setSel(g));
       lg.addLayer(mk);
     }
@@ -117,8 +129,8 @@ export function MapView({ onOpen, title }: { onOpen(beerId: string): void; title
             <button type="button" onClick={() => setFull(!full)} aria-label={full ? 'Vollbild beenden' : 'Karte im Vollbild'} title={full ? 'Vollbild beenden' : 'Vollbild'}><Icon name={full ? 'shrink' : 'fullscreen'} size={19} /></button>
             <button type="button" id="fit" onClick={() => { setSel(null); fitAll(); }} aria-label="Alle Orte zeigen" title="Alle Orte zeigen"><Icon name="globe" size={19} /></button>
           </div>
-          {full && sel && (
-            <div className="fullsel paper">
+          {sel && (
+            <div className="fullsel paper" role="region" aria-label={`Biere in ${sel.label}`}>
               <div className="fullselhead"><div><h2>{sel.label}</h2><p className="placemeta">{sel.sub} · {sel.items.length} {sel.items.length === 1 ? 'Eintrag' : 'Einträge'}</p></div>
                 <button type="button" className="round cross" onClick={() => setSel(null)} aria-label="Ort schließen"><Icon name="close" size={18} /></button></div>
               <ItemList items={sel.items} onOpen={(id) => { setFull(false); onOpen(id); }} />
