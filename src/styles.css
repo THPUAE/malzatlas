@@ -670,3 +670,13 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 .ohneort summary{cursor:pointer}
 .ohneort ul{margin:.4rem 0 0;padding-left:1.1rem}
 .ohneort li{margin:.15rem 0}
+.bcscan{position:fixed;inset:0;z-index:4000;background:#000;display:flex;flex-direction:column;justify-content:flex-end}
+.bcscan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bcrahmen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.bcrahmen span{width:80%;max-width:520px;aspect-ratio:5/3;max-height:50%;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.bcrahmen span::after{content:'';display:block;margin:auto;position:relative;top:50%;height:2px;width:90%;background:#e5484d;opacity:.85}
+.bcinfo{position:relative;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;color:#fff;text-align:center}
+.bcinfo p{margin:0}
+.bcbtn{display:flex;align-items:center;gap:8px;width:100%;justify-content:center}
+.bcfeld{display:grid;gap:6px;margin:4px 0 8px}
+.bcfeld .small{margin:0;color:var(--muted,#666)}

@@ -49,3 +49,25 @@ export async function detectBarcode(blob: Blob): Promise<string | null> {
   }
   return null;
 }
+
+/** Für den Live-Scanner: ein Kamerabild (Ausschnitt) prüfen. Schnell, ohne TRY_HARDER-Drehung. */
+const liveReader = (() => { const r = new MultiFormatReader(); r.setHints(hints); return r; })();
+type BDType = new (o: unknown) => { detect(i: ImageBitmapSource): Promise<{ rawValue: string }[]> };
+let liveBD: InstanceType<BDType> | null | undefined;
+export async function detectBarcodeFrame(src: HTMLCanvasElement): Promise<string | null> {
+  if (liveBD === undefined) {
+    try { const BD = (window as unknown as { BarcodeDetector?: BDType }).BarcodeDetector; liveBD = BD ? new BD({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }) : null; } catch { liveBD = null; }
+  }
+  if (liveBD) {
+    try { for (const f of await liveBD.detect(src)) { const c = normalizeGtin(f.rawValue); if (isValidGtin(c)) return c; } return null; } catch { liveBD = null; }
+  }
+  for (const rot of [false, true]) {
+    try {
+      const l = luminance(src, src.width, src.height, rot);
+      const res = liveReader.decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(l.data, l.w, l.h))));
+      const c = normalizeGtin(res.getText());
+      if (isValidGtin(c)) return c;
+    } catch { /* kein Code in diesem Bild */ } finally { liveReader.reset(); }
+  }
+  return null;
+}

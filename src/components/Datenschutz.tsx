@@ -13,7 +13,7 @@ export function Datenschutz() {
       <p>{VERANTWORTLICH.name}, E-Mail: {mail}</p>
 
       <h3>Ohne Konto</h3>
-      <p>Deine Biere, Fotos und Einstellungen bleiben im Speicher deines Browsers auf deinem Gerät. Der Betreiber hat darauf keinen Zugriff. Die Texterkennung, die Bierdatenbank, die Städtesuche und die Karten laufen auf deinem Gerät.</p>
+      <p>Deine Biere, Fotos und Einstellungen bleiben im Speicher deines Browsers auf deinem Gerät. Der Betreiber hat darauf keinen Zugriff. Die Texterkennung, die Bierdatenbank, die Städtesuche und die Karten laufen auf deinem Gerät. Der Barcode-Scanner nutzt die Kamera nur, solange er geöffnet ist; die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert. Nachgeschlagen wird nur die Barcode-Nummer.</p>
 
       <h3>Mit Konto</h3>
       <p>Gespeichert werden deine E-Mail-Adresse, dein Passwort (nur verschlüsselt als Prüfwert), deine Biereinträge, Fotos, dein Profilbild und dein Benutzername. Fotos werden vor dem Hochladen verkleinert, GPS- und andere Metadaten werden entfernt. Als Ort wird nur die Stadt mit den Koordinaten ihres Zentrums gespeichert, nie deine genaue Position.</p>

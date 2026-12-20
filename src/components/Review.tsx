@@ -17,7 +17,7 @@ export const TAGS = ['malzig', 'hopfig', 'fruchtig', 'würzig', 'röstig', 'sü�
 interface Props {
   form: ReviewForm; setForm(f: ReviewForm | ((f: ReviewForm) => ReviewForm)): void; photos: Partial<Record<PhotoSide, PhotoRef>>; isEdit: boolean;
   matches: Match[]; linkBeer: string | null; setLinkBeer(v: string | 'neu' | null): void; lockedBeer: boolean; locNote: string; pending: boolean;
-  onPhotos(): void; onRetryAnalysis(): void; saving: boolean; onSave(): void; dupWarn: string | null; onForceSave(): void; onCancelDup(): void; onKeepDraft(): void; onDiscard(): void;
+  onPhotos(): void; onRetryAnalysis(): void; saving: boolean; onSave(): void; dupWarn: string | null; onForceSave(): void; onCancelDup(): void; onKeepDraft(): void; onDiscard(): void; onScanBarcode?(): void; barcodeNote?: string;
 }
 
 function Thumb({ p, label }: { p?: PhotoRef; label: string }) {
@@ -80,6 +80,12 @@ export function Review(props: Props) {
           <Thumb p={photos.front} label="Vorderseite" /><Thumb p={photos.back} label="Rückseite" />
           <button type="button" className="btn ghost sm" onClick={props.onPhotos}><Icon name="image" size={18} /> Fotos ändern</button>
           {props.pending && <button type="button" className="btn ghost sm" onClick={props.onRetryAnalysis}><Icon name="refresh" size={18} /> Analyse jetzt nachholen</button>}
+        </div>
+      )}
+      {props.onScanBarcode && !props.isEdit && (
+        <div className="bcfeld">
+          <button type="button" className="soft bcbtn" onClick={props.onScanBarcode}><Icon name="barcode" size={20} />{form.barcode ? 'Barcode erneut scannen' : 'Barcode scannen – Bier sicher erkennen'}</button>
+          {props.barcodeNote && <p className="small" role="status">{props.barcodeNote}</p>}
         </div>
       )}
 
@@ -163,7 +169,7 @@ export function Review(props: Props) {
         <div className="fgrid">
           <Field form={form} field="variant" label="Variante / Edition"><input value={form.variant} onChange={(e) => set('variant', e.target.value)} placeholder="z. B. Alkoholfrei, Barrel Aged 2024" /></Field>
           <Field form={form} field="barcode" label="Barcode (GTIN/EAN)" help={form.barcode && !isValidGtin(code) ? <p className="small warn">Prüfziffer passt nicht – bitte kontrollieren.</p> : null}>
-            <input value={form.barcode} onChange={(e) => set('barcode', e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" />
+            <div className="row gap"><input value={form.barcode} onChange={(e) => set('barcode', e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" />{props.onScanBarcode && <button type="button" className="btn ghost sm" onClick={props.onScanBarcode} aria-label="Barcode mit der Kamera scannen"><Icon name="barcode" size={18} /></button>}</div>
           </Field>
           <Field form={form} field="container" label="Gebinde">
             <select value={form.container} onChange={(e) => set('container', e.target.value as ReviewForm['container'])}><option value="">offen</option><option value="flasche">Flasche</option><option value="dose">Dose</option><option value="fass">Fassbier</option><option value="andere">Anderes</option></select>

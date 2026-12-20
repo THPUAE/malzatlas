@@ -1,0 +1,57 @@
+// Browser-Test für den Live-Barcode-Scanner. Die Kamera wird durch ein Canvas-Video mit einem Barcode-Bild ersetzt.
+// Aufruf: node scripts/e2e-barcode.mjs <bild-mit-bekanntem-code.png> <bild-mit-unbekanntem-code.png>
+import { chromium } from 'playwright-core';
+import { readFileSync, mkdirSync } from 'node:fs';
+const BASE = process.env.BASE_URL || 'http://localhost:4173/';
+const SHOTS = process.env.SHOTS || 'test-results'; mkdirSync(SHOTS, { recursive: true });
+const [bild1, bild2] = process.argv.slice(2);
+const res = []; const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' – ' + i : ''}`); };
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', isMobile: true, hasTouch: true });
+await ctx.addInitScript(() => {
+  localStorage.setItem('malzatlas.kontoFrage', 'spaeter');
+  window.__kamera = { bild: null, verweigert: false };
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (window.__kamera.verweigert) throw new DOMException('nein', 'NotAllowedError');
+    const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d');
+    const im = new Image(); im.src = window.__kamera.bild; await im.decode();
+    const draw = () => { g.drawImage(im, 0, 0, 1280, 720); requestAnimationFrame(draw); }; draw();
+    return c.captureStream(15);
+  };
+});
+const page = await ctx.newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+const dataUrl = (f) => 'data:image/png;base64,' + readFileSync(f).toString('base64');
+await page.goto(BASE);
+const konto = page.getByRole('button', { name: 'Erstmal ohne Konto weiter' });
+await konto.click({ timeout: 8000 }).catch(() => {});
+await page.getByRole('button', { name: 'Bier scannen' }).first().click();
+await page.getByRole('button', { name: 'Nein danke, nicht mehr fragen' }).click({ timeout: 4000 }).catch(() => {});
+await page.evaluate((u) => { window.__kamera.bild = u; }, dataUrl(bild1));
+await page.getByRole('dialog').first().waitFor({ timeout: 8000 }).catch(() => {}); await page.screenshot({ path: `${SHOTS}/bc-00.png` });
+await page.getByRole('button', { name: /Barcode scannen/ }).first().click();
+await page.getByRole('dialog', { name: 'Barcode scannen' }).waitFor({ timeout: 3000 }).catch(() => {}); // kann schon wieder zu sein
+await page.screenshot({ path: `${SHOTS}/bc-01-scanner.png` });
+await page.locator('form.review').waitFor({ timeout: 20000 }).catch(() => {});
+await page.getByText(/aus der Bierdatenbank/).waitFor({ timeout: 15000 }).catch(() => {});
+const name = await page.getByRole('group', { name: 'Biername', exact: true }).locator('input').inputValue().catch(() => '');
+ok('Startbildschirm: Barcode live gescannt, Bier aus der Bierdatenbank übernommen', /Augustiner Edelstoff/.test(name), name);
+ok('Hinweis nennt Quelle', await page.getByText('„Augustiner Edelstoff“ aus der Bierdatenbank (Open Food Facts) übernommen – bitte kurz prüfen.').isVisible().catch(() => false));
+ok('Scanner nach dem Treffer geschlossen (Kamera aus)', (await page.getByRole('dialog', { name: 'Barcode scannen' }).count()) === 0);
+await page.screenshot({ path: `${SHOTS}/bc-02-uebernommen.png` });
+// Unbekannter Code beim Prüfen
+await page.evaluate((u) => { window.__kamera.bild = u; }, dataUrl(bild2));
+await page.getByRole('button', { name: 'Barcode erneut scannen' }).click();
+await page.getByText(/in keiner Datenbank gefunden/).waitFor({ timeout: 20000 }).catch(() => {});
+ok('Unbekannter Code: ehrlicher Hinweis', await page.getByText('Barcode 4000000000013 gelesen, aber in keiner Datenbank gefunden.', { exact: false }).isVisible().catch(() => false));
+// Kamera verweigert
+await page.evaluate(() => { window.__kamera.verweigert = true; });
+await page.getByRole('button', { name: 'Barcode erneut scannen' }).click();
+await page.getByRole('alert').filter({ hasText: 'Kein Kamerazugriff' }).waitFor({ timeout: 5000 }).catch(() => {});
+ok('Kamera verweigert: Erklärung statt leerem Bild', await page.getByRole('alert').filter({ hasText: 'Kein Kamerazugriff' }).isVisible().catch(() => false));
+await page.getByRole('button', { name: 'Abbrechen' }).click();
+ok('Abbrechen schließt nur den Scanner', (await page.getByRole('dialog', { name: 'Barcode scannen' }).count()) === 0 && await page.locator('form.review').isVisible());
+ok('Keine JavaScript-Fehler', errors.length === 0, errors.join(' | '));
+await browser.close();
+console.log(`\n${res.filter(Boolean).length}/${res.length} Prüfungen bestanden`);
+process.exit(res.every(Boolean) ? 0 : 1);

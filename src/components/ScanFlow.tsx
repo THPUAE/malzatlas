@@ -17,6 +17,7 @@ import { loadBeerDb, lookupDbBarcode, countryFromBarcode } from '../services/bee
 import { recognizeText, ocrEnabled, ocrAvailable, nameFromLines } from '../services/ocr';
 import { lexiconFor } from '../lib/lexicon';
 import { refineForm } from '../lib/refine';
+import { BarcodeScanner } from './BarcodeScanner';
 import { canGeolocate, isArtifact, locateOnce } from '../services/platform';
 import { buildRecords, duplicateHint, formFromRecords, findMatches } from '../lib/collection';
 import { abvToText } from '../lib/parse';
@@ -52,6 +53,8 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const [dupWarn, setDupWarn] = useState<string | null>(null);
   const [linkBeer, setLinkBeer] = useState<string | 'neu' | null>(draft.beerId ?? null);
   const [locNote, setLocNote] = useState('');
+  const [scanner, setScanner] = useState(false);
+  const [bcNote, setBcNote] = useState('');
   const [unerkannt, setUnerkannt] = useState(false);
   const [glasPopup, setGlasPopup] = useState<null | 'glas' | 'unerkannt'>(null);
   const [fassHit, setFassHit] = useState<{ hit: SearchHit | null; name: string } | null>(null);
@@ -67,6 +70,45 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const isEdit = !!editT;
 
   const setForm = (f: ReviewForm | ((f: ReviewForm) => ReviewForm)) => setDraft((d) => ({ ...d, form: typeof f === 'function' ? f(d.form) : f, updatedAt: nowIso() }));
+
+  /** Live gescannter Barcode: in Sammlung, Bierdatenbank und (falls an) Open Food Facts nachschlagen. */
+  const barcodeGescannt = async (code: string) => {
+    setScanner(false);
+    setBcNote(`Barcode ${code} gelesen – wird nachgeschlagen …`);
+    const sugg: Suggestion[] = [];
+    let quelle = '';
+    const known = s.beers.find((b) => b.barcodes.includes(code));
+    const db = await loadBeerDb().catch(() => null);
+    if (known) {
+      quelle = 'deiner Sammlung';
+      for (const [field, value] of [['name', known.name], ['brewery', known.brewery], ['variant', known.variant], ['style', known.style], ['originCountry', known.originCountry], ['abvText', abvToText(known.abv)]] as const) {
+        if (value) sugg.push({ field, value, source: 'sammlung', evidence: `aus deinem Eintrag „${known.name}“ (gleicher Barcode)` });
+      }
+    } else {
+      const hit = db ? lookupDbBarcode(db, code) : undefined;
+      if (hit) {
+        quelle = 'der Bierdatenbank (Open Food Facts)';
+        const ev = `Barcode ${code} in der Bierdatenbank (Open Food Facts)`;
+        const put = (field: Suggestion['field'], value: string | undefined, uncertain = true) => { if (value) sugg.push({ field, value, source: 'bierdatenbank', evidence: ev, uncertain }); };
+        put('name', hit.name, false); put('brewery', hit.brewery); put('style', hit.style); put('originCountry', hit.country || countryFromBarcode(code));
+        if (hit.abv !== undefined) put('abvText', `${String(hit.abv).replace('.', ',')} % vol.`);
+        if (hit.ml) put('volumeText', `${hit.ml} ml`);
+      } else if (navigator.onLine !== false) {
+        try { const r = await lookupBarcode(code); if (r.length) { quelle = 'Open Food Facts'; sugg.push(...r); } } catch { /* nicht erreichbar */ }
+      }
+    }
+    const name = sugg.find((x) => x.field === 'name')?.value;
+    setForm((f) => {
+      // Gescannter Code ersetzt einen gelesenen; ein Treffer ersetzt die nur geratenen Felder (nicht deine Eingaben)
+      let n: ReviewForm = { ...f, barcode: code, meta: { ...f.meta, barcode: { status: 'erkannt', source: 'barcode', evidence: 'Barcode mit der Kamera gescannt' } } };
+      if (name) for (const x of sugg) if (!n.meta[x.field]?.touched) { n = { ...n, [x.field]: '' }; delete n.meta[x.field]; }
+      n = applySuggestions(n, sugg);
+      if (name) n = refineForm(n, lexiconFor(s.beers), '', db).form;
+      return n;
+    });
+    if (name) { setUnerkannt(false); setGlasPopup(null); }
+    setBcNote(name ? `„${name}“ aus ${quelle} übernommen – bitte kurz prüfen.` : `Barcode ${code} gelesen, aber in keiner Datenbank gefunden. Trag den Namen selbst ein oder suche per Namen.`);
+  };
   const hasContent = !!(draft.photos.front || draft.photos.back || draft.form.name.trim());
 
   // ---------- Fotos
@@ -449,6 +491,11 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
             <span><b>Im Glas oder vom Fass?</b><small>Kein Etikett zur Hand – Bier einfach per Namen suchen, danach Glas fotografieren</small></span>
             <Icon name="chevronRight" size={20} />
           </button>
+          <button type="button" className="glaswahl" onClick={() => { setBcNote(''); setScanner(true); }}>
+            <span className="glasicon"><Icon name="barcode" size={26} /></span>
+            <span><b>Barcode scannen</b><small>Flasche oder Dose mit Strichcode – am schnellsten und sichersten erkannt</small></span>
+            <Icon name="chevronRight" size={20} />
+          </button>
           <p className="lead">Flasche oder Dose? Fotografiere die Etiketten möglichst gerade und ohne Spiegelungen. Ein Foto reicht zum Start – Malzatlas liest das Etikett und trägt bekannte Angaben selbst ein.</p>
           <div className="slots">
             {(['front', 'back'] as const).map((side) => (
@@ -519,8 +566,10 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           onRetryAnalysis={() => runAnalysis()}
           saving={saving} onSave={() => save()} dupWarn={dupWarn} onForceSave={() => { setDupWarn(null); save(true); }} onCancelDup={() => setDupWarn(null)}
           onKeepDraft={keepDraft} onDiscard={discard}
+          onScanBarcode={() => { setBcNote(''); setScanner(true); }} barcodeNote={bcNote}
         />
       )}
+      {scanner && <BarcodeScanner onCode={(c) => { if (stage !== 'pruefen') setStage('pruefen'); void barcodeGescannt(c); }} onClose={() => setScanner(false)} />}
     </Modal>
   );
 }
