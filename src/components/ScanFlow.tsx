@@ -9,7 +9,7 @@ import { readPhotoMeta } from '../lib/exif';
 import { ACCEPTED, decodeAny, render, sha256, ImageFormatError } from '../lib/image';
 import { newId, nowIso } from '../lib/ids';
 import { todayLocal, timeLocal } from '../lib/dates';
-import { cityToPlace, loadCities, reverseGeocode } from '../lib/geo';
+import { cityToPlace, loadCities, resolvePlaceText, reverseGeocode } from '../lib/geo';
 import { detectBarcode } from '../services/barcode';
 import { analysisAvailability, analyzeImages } from '../services/analysis';
 import { lookupBarcode } from '../services/catalog';
@@ -361,7 +361,11 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   // ---------- Speichern
   async function save(force = false) {
     if (saving || savedRef.current) return; // Doppeltippen erzeugt keinen zweiten Eintrag
-    const f = draft.form;
+    let f = draft.form;
+    // Ort nur eingetippt (kein Vorschlag gewählt): passende Stadt suchen, damit der Eintrag einen Kartenpunkt bekommt
+    if ((f.place?.lat === undefined) && f.placeText.trim()) {
+      try { const c = resolvePlaceText(await loadCities(), f.placeText); if (c) f = { ...f, place: cityToPlace(c, 'text') }; } catch { /* ohne Kartenpunkt speichern */ }
+    }
     if (!f.name.trim()) return;
     const coll = { beers: s.beers, tastings: s.tastings.filter((t) => t.id !== (editT?.id ?? '')) };
     const existingBeer = isEdit ? editB : linkBeer && linkBeer !== 'neu' ? s.beers.find((b) => b.id === linkBeer) : undefined;

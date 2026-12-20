@@ -48,3 +48,10 @@ und E-Mail-Adressen bleiben privat. Die Freundschaft kann jede Seite jederzeit b
 
 `supabase/freigaben.sql` einmal ausführen. Danach legt jede Person pro Freund fest, ob dieser ihre Biere, Trinkorte
 und Mengen sieht (Freunde › Teilen). Ohne Einstellung ist alles freigegeben.
+
+## Fotos für Freunde (optional, nach freigaben.sql)
+
+`supabase/freunde-fotos.sql` einmal ausführen. Danach gibt es unter Freunde › Teilen den Schalter „Fotos meiner
+Biere“. Standardmäßig ist er aus. Nur wenn er für einen Freund an ist, darf dieser die kleinen Vorschaubilder
+(`…_t`) dieser Person aus dem privaten Bucket laden; die großen Fotos bleiben privat. Die Freundeskarte zeigt dann
+das Bierfoto statt der Initialen, ein Tipp darauf zeigt, von wem es ist.

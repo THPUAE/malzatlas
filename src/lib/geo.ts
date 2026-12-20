@@ -102,3 +102,16 @@ export function placeLabel(p?: Place, withCountry = false): string {
   if (!p) return '';
   return withCountry && p.country ? `${p.name}, ${p.country}` : p.name;
 }
+
+/** Ordnet einen eingetippten Ortsnamen einer Stadt zu (für Einträge, bei denen kein Vorschlag angetippt wurde).
+ *  Nur bei eindeutigem Treffer: exakter Name/Alias oder – ab 4 Zeichen – Namensanfang; bei mehreren die größte Stadt. */
+export function resolvePlaceText(list: City[], text: string): City | null {
+  const t = text.split(',')[0].trim();
+  if (t.length < 2) return null;
+  const q = fold(t);
+  const hits = searchCities(list, t, undefined, 5);
+  const exact = hits.find((c) => fold(c.name) === q || (c.alt && fold(c.alt).split(/[;|]/).some((a) => a.trim() === q)) || (ALIASES[t.toLowerCase()]?.map(fold) ?? []).includes(fold(c.name)));
+  if (exact) return exact;
+  if (q.length >= 4 && hits[0] && fold(hits[0].name).startsWith(q)) return hits[0];
+  return null;
+}

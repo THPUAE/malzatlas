@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Place } from '../types';
-import { cityToPlace, loadCities, searchCities, type City } from '../lib/geo';
+import { cityToPlace, loadCities, resolvePlaceText, searchCities, type City } from '../lib/geo';
 import { countryName, countryOptions } from '../lib/countries';
 import { Icon } from './ui';
 
@@ -27,7 +27,9 @@ export function CityPicker({ id, label, value, text, onChange }: { id: string; l
       </div>
       {value?.cityId ? (
         <p className="small ok"><Icon name="check" size={14} /> {value.name}{value.region ? `, ${value.region}` : ''}, {countryName(value.country)} – mit Kartenpunkt (Stadtzentrum)</p>
-      ) : q.trim() ? <p className="small muted">Ohne Auswahl wird „{q.trim()}“ als Text ohne Kartenpunkt gespeichert.</p> : null}
+      ) : q.trim() ? (() => { const auto = list ? resolvePlaceText(list, q) : null; return auto
+        ? <p className="small muted">Ohne Auswahl wird beim Speichern <b>{auto.name}{auto.region ? `, ${auto.region}` : ''}, {countryName(auto.country)}</b> verwendet. Andere Stadt? Unten antippen.</p>
+        : <p className="small muted">Ohne Auswahl wird „{q.trim()}“ als Text ohne Kartenpunkt gespeichert. Bitte eine Stadt aus der Liste antippen.</p>; })() : null}
       {err && <p className="small warn">{err}</p>}
       {open && results.length > 0 && (
         <ul className="suggest" id={`${id}-list`} role="listbox">

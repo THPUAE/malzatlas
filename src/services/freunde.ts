@@ -9,6 +9,8 @@ export interface FreundBier {
   ort: { name?: string; country?: string; lat?: number; lon?: number } | null;
   gebinde: string | null; menge_ml: number | null; bewertung: number | null;
   bier: string | null; brauerei: string | null; stil: string | null; land: string | null;
+  /** Pfad zum Vorschaubild im Speicher – nur wenn der Freund Fotos mit dir teilt. */
+  foto?: string | null;
 }
 
 export class FreundeFehler extends Error { constructor(msg: string, public fehlt = false) { super(msg); } }
@@ -110,13 +112,16 @@ export async function freundeBiere(): Promise<FreundBier[]> {
 }
 
 // ---- Freigaben je Freund (supabase/freigaben.sql). Ohne Eintrag ist alles freigegeben.
-export interface Freigabe { biere: boolean; ort: boolean; menge: boolean }
-export const ALLES: Freigabe = { biere: true, ort: true, menge: true };
+export interface Freigabe { biere: boolean; ort: boolean; menge: boolean; fotos: boolean }
+/** Standard ohne eigene Einstellung: Biere, Orte und Mengen sichtbar, Fotos erst nach Freigabe. */
+export const ALLES: Freigabe = { biere: true, ort: true, menge: true, fotos: false };
 
 /** Eigene Freigaben (was meine Freunde sehen) und die Freigaben meiner Freunde an mich. */
-export async function freigaben(): Promise<{ meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean }> {
+export async function freigaben(): Promise<{ meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean; fotosFehlt?: boolean }> {
   const c = await client(); const me = await uid();
-  const { data, error } = await c.from('malzatlas_freigaben').select('owner,freund,biere,ort,menge');
+  let { data, error } = await c.from('malzatlas_freigaben').select('owner,freund,biere,ort,menge,fotos');
+  let fotosFehlt = false;
+  if (error && (String(error.code) === '42703' || String(error.code) === 'PGRST204' || /fotos/.test(error.message ?? ''))) { fotosFehlt = true; ({ data, error } = await c.from('malzatlas_freigaben').select('owner,freund,biere,ort,menge')); }
   if (error) {
     const code = String(error.code ?? '');
     if (code === '42P01' || code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? '')) return { meine: new Map(), anMich: new Map(), fehlt: true };
@@ -124,15 +129,28 @@ export async function freigaben(): Promise<{ meine: Map<string, Freigabe>; anMic
   }
   const meine = new Map<string, Freigabe>(), anMich = new Map<string, Freigabe>();
   for (const r of (data ?? []) as ({ owner: string; freund: string } & Freigabe)[]) {
-    const f = { biere: r.biere, ort: r.ort, menge: r.menge };
+    const f = { biere: r.biere, ort: r.ort, menge: r.menge, fotos: !!r.fotos };
     if (r.owner === me) meine.set(r.freund, f); else if (r.freund === me) anMich.set(r.owner, f);
   }
-  return { meine, anMich, fehlt: false };
+  return { meine, anMich, fehlt: false, fotosFehlt };
 }
 
 export async function setzeFreigabe(freund: string, f: Freigabe): Promise<void> {
   const c = await client(); const me = await uid();
-  const { error } = await c.from('malzatlas_freigaben').upsert({ owner: me, freund, ...f, updated_at: new Date().toISOString() }, { onConflict: 'owner,freund' });
+  const { fotos, ...rest } = f;
+  let { error } = await c.from('malzatlas_freigaben').upsert({ owner: me, freund, ...rest, fotos, updated_at: new Date().toISOString() }, { onConflict: 'owner,freund' });
+  if (error && (String(error.code) === '42703' || String(error.code) === 'PGRST204')) ({ error } = await c.from('malzatlas_freigaben').upsert({ owner: me, freund, ...rest, updated_at: new Date().toISOString() }, { onConflict: 'owner,freund' }));
   if (error && (String(error.code) === '42P01' || String(error.code) === 'PGRST205')) throw new FreundeFehler('Die Freigaben sind auf dem Server noch nicht eingerichtet (supabase/freigaben.sql fehlt).');
   pruefe(error);
+}
+
+const fotoCache = new Map<string, Promise<string | undefined>>();
+/** Lädt ein Vorschaubild eines Freundes (nur mit dessen Foto-Freigabe erlaubt). */
+export function freundFoto(pfad: string): Promise<string | undefined> {
+  let p = fotoCache.get(pfad);
+  if (!p) {
+    p = client().then((c) => c.storage.from('fotos').download(pfad)).then(({ data }) => (data && data.size ? URL.createObjectURL(data) : undefined)).catch(() => undefined);
+    fotoCache.set(pfad, p);
+  }
+  return p;
 }

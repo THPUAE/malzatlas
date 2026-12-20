@@ -1,6 +1,7 @@
 // Browser-Test für Freunde, Freundeskarte und Liter-Zähler. Supabase wird im Test nachgestellt (kein echter Server).
 import { chromium } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+const fotoAbrufe = [];
 const BASE = process.env.BASE_URL || 'http://localhost:4173/';
 const SHOTS = process.env.SHOTS || 'test-results';
 mkdirSync(SHOTS, { recursive: true });
@@ -13,14 +14,14 @@ const ME = '00000000-0000-0000-0000-00000000000a', B = '00000000-0000-0000-0000-
 const profile = [{ user_id: B, benutzername: 'kollege' }, { user_id: C, benutzername: 'kollegin.anna' }];
 const freunde = [{ von: C, an: ME, angenommen: false }];
 const biereVon = {
-  [B]: [{ freund: B, benutzername: 'kollege', verkostung: 't1', datum: '2026-12-10', ort: { name: 'Taipeh', country: 'TW', lat: 25.03, lon: 121.56 }, gebinde: 'flasche', menge_ml: 500, bewertung: 4, bier: 'Taiwan Beer Gold Medal', brauerei: 'Taiwan Beer', stil: 'Lager', land: 'TW' },
+  [B]: [{ freund: B, benutzername: 'kollege', verkostung: 't1', datum: '2026-12-10', ort: { name: 'Taipeh', country: 'TW', lat: 25.03, lon: 121.56 }, gebinde: 'flasche', menge_ml: 500, bewertung: 4, bier: 'Taiwan Beer Gold Medal', brauerei: 'Taiwan Beer', stil: 'Lager', land: 'TW', fotoPfad: B + '/p1_t' },
          { freund: B, benutzername: 'kollege', verkostung: 't2', datum: '2026-12-12', ort: { name: 'München', country: 'DE', lat: 48.14, lon: 11.58 }, gebinde: 'fass', menge_ml: 1000, bewertung: 4.5, bier: 'Augustiner Edelstoff', brauerei: 'Augustiner', stil: 'Helles', land: 'DE' }],
   [C]: [{ freund: C, benutzername: 'kollegin.anna', verkostung: 't3', datum: '2026-11-02', ort: { name: 'Brügge', country: 'BE', lat: 51.21, lon: 3.22 }, gebinde: 'flasche', menge_ml: 330, bewertung: 5, bier: 'Duvel', brauerei: 'Duvel Moortgat', stil: 'Belgian Strong Golden Ale', land: 'BE' }],
 };
 const freigaben = []; // { owner, freund, biere, ort, menge }
 const sichtbarAlt = () => freunde.filter((f) => f.angenommen && (f.von === ME || f.an === ME)).flatMap((f) => biereVon[f.von === ME ? f.an : f.von] ?? []);
 
-const sichtbar = () => sichtbarAlt().flatMap((b) => { const g = freigaben.find((x) => x.owner === b.freund && x.freund === ME); if (g && !g.biere) return []; return [{ ...b, ort: g && !g.ort ? null : b.ort, menge_ml: g && !g.menge ? null : b.menge_ml }]; });
+const sichtbar = () => sichtbarAlt().flatMap((b) => { const g = freigaben.find((x) => x.owner === b.freund && x.freund === ME); if (g && !g.biere) return []; const { fotoPfad, ...r } = b; return [{ ...r, ort: g && !g.ort ? null : b.ort, menge_ml: g && !g.menge ? null : b.menge_ml, foto: g?.fotos && fotoPfad ? fotoPfad : null }]; });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
 const W = Number(process.env.W || 390);
 const ctx = await browser.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 2, locale: 'de-DE', isMobile: W < 800, hasTouch: W < 800 });
@@ -35,6 +36,13 @@ await page.route(SB + '/**', async (route) => {
   if (m === 'OPTIONS') return json(route, {});
   if (p.startsWith('/auth/v1/user')) return json(route, { id: ME, email: 'test@example.com', aud: 'authenticated', role: 'authenticated' });
   if (p.startsWith('/auth/')) return json(route, {});
+  if (p.startsWith('/storage/v1/object/fotos/')) {
+    const pfad = decodeURIComponent(p.slice('/storage/v1/object/fotos/'.length));
+    const owner = pfad.split('/')[0]; const g = freigaben.find((x) => x.owner === owner && x.freund === ME);
+    if (!g?.fotos) return json(route, { error: 'not found' }, 400);
+    fotoAbrufe.push(pfad);
+    return route.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: readFileSync('tests/fixtures/duvel-brugge-front.jpg') });
+  }
   if (p.startsWith('/storage/')) return json(route, [], 200);
   if (p === '/rest/v1/malzatlas_items' || p === '/rest/v1/malzatlas_bierwissen' || p === '/rest/v1/malzatlas_bierwissen_alle') return json(route, m === 'GET' ? [] : null, m === 'GET' ? 200 : 201);
   if (p === '/rest/v1/malzatlas_profile') {
@@ -121,6 +129,25 @@ ok('Anzeige, was ein Freund mit mir teilt', await page.getByText('1 Bier · ohne
 ok('Freund ohne Mengen-Freigabe nicht in der Liter-Rangliste', !(await page.locator('.literliste').innerText()).includes('kollegin.anna') && await page.getByText(/Nicht in der Rangliste.*@kollegin\.anna/).isVisible());
 await page.waitForTimeout(500);
 ok('Freund ohne Orts-Freigabe nicht auf der Freundeskarte (nur @kollege: 2)', (await page.locator('.fpin').count()) + 2 * (await page.locator('.cluster').count()) <= 2);
+// Fotos: ohne Freigabe kein Bild, mit Freigabe von @kollege erscheint sein Foto auf der Karte
+ok('Ohne Foto-Freigabe werden keine Fotos geladen', fotoAbrufe.length === 0 && (await page.locator('.fpin.foto').count()) === 0);
+freigaben.push({ owner: B, freund: ME, biere: true, ort: true, menge: true, fotos: true });
+await page.getByRole('button', { name: 'Aktualisieren' }).click();
+await page.locator('.fpin.foto img').first().waitFor({ timeout: 8000 }).catch(() => {});
+await page.getByRole('button', { name: 'Freundeskarte im Vollbild' }).click(); await page.waitForTimeout(600);
+await page.screenshot({ path: `${SHOTS}/26b-dbg.png` }); ok('Mit Foto-Freigabe zeigt die Freundeskarte das Bierfoto', (await page.locator('.fpin.foto img').count()) >= 1 && fotoAbrufe.every((x) => x.startsWith(B)), fotoAbrufe.join(',') + ' pins=' + (await page.locator('.fpin').count()) + ' cl=' + (await page.locator('.cluster').count()));
+await page.locator('.fpin.foto').first().click({ force: true });
+await page.locator('.fpop').waitFor({ timeout: 5000 }).catch(() => {});
+ok('Tipp aufs Foto zeigt, von welchem Freund es ist', /von @kollege/.test(await page.locator('.fpop').innerText().catch(() => '')));
+await page.screenshot({ path: `${SHOTS}/27-freundeskarte-fotos.png` });
+await page.getByRole('button', { name: 'Vollbild beenden' }).click();
+// Eigene Foto-Freigabe einschalten
+await page.locator('.freundesliste li', { hasText: '@kollege' }).first().getByRole('button', { name: 'Teilen' }).click().catch(() => {});
+const p2 = page.getByRole('group', { name: 'Was @kollege von dir sieht' });
+if (!(await p2.isVisible())) await page.locator('.freundesliste li', { hasText: '@kollege' }).first().getByRole('button', { name: 'Teilen' }).click();
+ok('Fotos sind standardmäßig nicht freigegeben', !(await p2.getByLabel('Fotos meiner Biere (kleines Vorschaubild)').isChecked()));
+await p2.getByLabel('Fotos meiner Biere (kleines Vorschaubild)').check(); await page.waitForTimeout(400);
+ok('Foto-Freigabe je Freund speicherbar', freigaben.some((x) => x.owner === ME && x.freund === B && x.fotos === true));
 // Freundschaft beenden
 await page.locator('.freundesliste li', { hasText: '@kollegin.anna' }).getByRole('button', { name: 'Teilen' }).click();
 await page.locator('.freigabe').last().screenshot({ path: `${SHOTS}/26-panel.png` });

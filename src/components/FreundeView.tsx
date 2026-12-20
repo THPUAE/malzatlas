@@ -11,7 +11,7 @@ import { formatDateDe } from '../lib/dates';
 import { countryName } from '../lib/countries';
 import { literSumme, literText, type Zeitraum } from '../lib/liter';
 import {
-  ALLES, anfragen, annehmen, entfernen, FreundeFehler, freigaben, freundeBiere, freundschaften, setzeFreigabe, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
+  ALLES, anfragen, annehmen, entfernen, FreundeFehler, freigaben, freundeBiere, freundschaften, setzeFreigabe, freundFoto, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
   type Freigabe, type FreundBier, type Freundschaft, type Nutzer,
 } from '../services/freunde';
 import { mapDataBase, unwrap } from './MapView';
@@ -27,7 +27,7 @@ export function FreundeView() {
   const [fehler, setFehler] = useState<{ text: string; fehlt?: boolean } | null>(null);
   const [liste, setListe] = useState<Freundschaft[]>([]);
   const [biere, setBiere] = useState<FreundBier[]>([]);
-  const [fg, setFg] = useState<{ meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean }>({ meine: new Map(), anMich: new Map(), fehlt: false });
+  const [fg, setFg] = useState<{ meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean; fotosFehlt?: boolean }>({ meine: new Map(), anMich: new Map(), fehlt: false });
   const [laedt, setLaedt] = useState(false);
 
   const laden = useCallback(async () => {
@@ -68,7 +68,7 @@ export function FreundeView() {
       </div>
       <LiterUebersicht freunde={freunde} biere={biere} anMich={fg.anMich} />
       {biere.length > 0 && <Neueste biere={biere} />}
-      <p className="note">Freunde sehen von dir Biername, Brauerei, Stil, Land, Datum und Bewertung, dazu Stadt und Menge, sofern du das freigibst. Was jeder einzelne Freund sieht, stellst du in der Freundesliste über „Teilen“ ein. Fotos, Notizen und Lokalnamen bleiben immer privat. Eine Freundschaft kannst du jederzeit beenden.</p>
+      <p className="note">Freunde sehen von dir Biername, Brauerei, Stil, Land, Datum und Bewertung, dazu Stadt, Menge und Fotos, sofern du das freigibst (Fotos erst, wenn du sie einschaltest). Was jeder einzelne Freund sieht, stellst du in der Freundesliste über „Teilen“ ein. Notizen und Lokalnamen bleiben immer privat. Eine Freundschaft kannst du jederzeit beenden.</p>
     </div>
   );
 }
@@ -116,7 +116,7 @@ function NutzerSuche({ liste, onChange }: { liste: Freundschaft[]; onChange(): v
   );
 }
 
-function FreundesListe({ liste, biere, fg, onChange }: { liste: Freundschaft[]; biere: FreundBier[]; fg: { meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean }; onChange(): void }) {
+function FreundesListe({ liste, biere, fg, onChange }: { liste: Freundschaft[]; biere: FreundBier[]; fg: { meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean; fotosFehlt?: boolean }; onChange(): void }) {
   const [offen, setOffen] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [ende, setEnde] = useState<Freundschaft | null>(null);
@@ -134,7 +134,7 @@ function FreundesListe({ liste, biere, fg, onChange }: { liste: Freundschaft[]; 
       {fr.length ? <ul>{fr.map((f) => (
         <li key={f.other} className="freundzeile"><div className="zeile"><span className="fav" style={{ background: farbeVon(f.other) }}>{kuerzel(f.name)}</span><span><b>@{f.name}</b><small>{anMichText(fg.anMich.get(f.other), anzahl(f.other))}</small></span>
           <button type="button" className="soft small" aria-expanded={offen === f.other} onClick={() => setOffen(offen === f.other ? null : f.other)}>Teilen</button></div>
-          {offen === f.other && <FreigabeEinstellen name={f.name} wert={fg.meine.get(f.other) ?? ALLES} fehlt={fg.fehlt} onSave={(v) => run(() => setzeFreigabe(f.other, v))} onEnde={() => setEnde(f)} />}</li>))}</ul>
+          {offen === f.other && <FreigabeEinstellen name={f.name} wert={fg.meine.get(f.other) ?? ALLES} fehlt={fg.fehlt} fotosFehlt={!!fg.fotosFehlt} onSave={(v) => run(() => setzeFreigabe(f.other, v))} onEnde={() => setEnde(f)} />}</li>))}</ul>
         : <p className="note">Noch keine Freunde. Suche oben nach einem Benutzernamen.</p>}
       {aus.length > 0 && <><h3>Gesendete Anfragen</h3><ul>{aus.map((f) => (
         <li key={f.other}><span className="fav" style={{ background: farbeVon(f.other) }}>{kuerzel(f.name)}</span><b>@{f.name}</b><span className="note">wartet</span>
@@ -152,7 +152,7 @@ function anMichText(f: Freigabe | undefined, n: number) {
   return teile.join(' · ');
 }
 
-function FreigabeEinstellen({ name, wert, fehlt, onSave, onEnde }: { name: string; wert: Freigabe; fehlt: boolean; onSave(v: Freigabe): void; onEnde(): void }) {
+function FreigabeEinstellen({ name, wert, fehlt, fotosFehlt, onSave, onEnde }: { name: string; wert: Freigabe; fehlt: boolean; fotosFehlt: boolean; onSave(v: Freigabe): void; onEnde(): void }) {
   const [v, setV] = useState<Freigabe>(wert);
   const set = (k: keyof Freigabe, x: boolean) => { const n = { ...v, [k]: x }; setV(n); onSave(n); };
   return (
@@ -162,9 +162,25 @@ function FreigabeEinstellen({ name, wert, fehlt, onSave, onEnde }: { name: strin
       <label className="switch"><input type="checkbox" checked={v.biere} disabled={fehlt} onChange={(e) => set('biere', e.target.checked)} /> Meine Biere zeigen</label>
       <label className="switch"><input type="checkbox" checked={v.biere && v.ort} disabled={fehlt || !v.biere} onChange={(e) => set('ort', e.target.checked)} /> Wo ich getrunken habe (Stadt, Freundeskarte)</label>
       <label className="switch"><input type="checkbox" checked={v.biere && v.menge} disabled={fehlt || !v.biere} onChange={(e) => set('menge', e.target.checked)} /> Wie viel ich getrunken habe (Liter)</label>
+      <label className="switch"><input type="checkbox" checked={v.biere && v.fotos} disabled={fehlt || fotosFehlt || !v.biere} onChange={(e) => set('fotos', e.target.checked)} /> Fotos meiner Biere (kleines Vorschaubild)</label>
+      {fotosFehlt && <p className="note">Fotos teilen ist auf dem Server noch nicht eingerichtet (supabase/freunde-fotos.sql).</p>}
       <button type="button" className="linkbtn" onClick={onEnde}>Freundschaft beenden</button>
     </div>
   );
+}
+
+/** Lädt die Vorschaubilder der Freunde (nur vorhanden, wenn der Freund Fotos mit dir teilt). */
+function useFreundFotos(biere: FreundBier[]): Record<string, string> {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const key = biere.map((b) => b.foto ?? '').join('|');
+  useEffect(() => {
+    let on = true;
+    for (const p of new Set(biere.map((b) => b.foto).filter(Boolean) as string[])) {
+      void freundFoto(p).then((u) => { if (on && u) setUrls((x) => (x[p] ? x : { ...x, [p]: u })); });
+    }
+    return () => { on = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return urls;
 }
 
 function FreundeKarte({ biere }: { biere: FreundBier[] }) {
@@ -173,6 +189,8 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
   const layer = useRef<L.MarkerClusterGroup | null>(null);
   const [full, setFull] = useState(false);
   const mitOrt = useMemo(() => biere.filter((b) => typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'), [biere]);
+  const fotos = useFreundFotos(mitOrt);
+  const gepasst = useRef<FreundBier[] | null>(null);
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { worldCopyJump: true, zoomControl: false, minZoom: 1, maxZoom: 12, zoomSnap: 0.25, maxBounds: [[-85, -400], [85, 400]], maxBoundsViscosity: 0.8 }).setView([30, 10], 2);
@@ -189,14 +207,18 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
     lg.clearLayers();
     for (const b of mitOrt) {
       const n = b.benutzername ?? '?';
-      const icon = L.divIcon({ className: 'fpin', html: `<span style="background:${farbeVon(b.freund)}">${esc(kuerzel(n))}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+      const url = b.foto ? fotos[b.foto] : undefined;
+      const icon = url
+        ? L.divIcon({ className: 'fpin foto', html: `<span class="fbild" style="border-color:${farbeVon(b.freund)}"><img src="${esc(url)}" alt=""></span><i style="background:${farbeVon(b.freund)}">${esc(kuerzel(n))}</i>`, iconSize: [48, 48], iconAnchor: [24, 24] })
+        : L.divIcon({ className: 'fpin', html: `<span style="background:${farbeVon(b.freund)}">${esc(kuerzel(n))}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
       const ort = [b.ort?.name, b.ort?.country ? countryName(b.ort.country) : ''].filter(Boolean).join(', ');
       L.marker([b.ort!.lat!, b.ort!.lon!], { icon, title: `@${n}: ${b.bier ?? 'Bier'}` }).bindPopup(
-        `<div class="fpop"><b>@${esc(n)}</b><strong>${esc(b.bier ?? 'Unbekanntes Bier')}</strong>${b.stil ? `<small>${esc(b.stil)}</small>` : ''}<small>${esc(ort)}${b.datum ? ' · ' + esc(formatDateDe(b.datum)) : ''}</small></div>`,
+        `<div class="fpop">${url ? `<img src="${esc(url)}" alt="">` : ''}<b style="color:${farbeVon(b.freund)}">von @${esc(n)}</b><strong>${esc(b.bier ?? 'Unbekanntes Bier')}</strong>${b.stil ? `<small>${esc(b.stil)}</small>` : ''}<small>${esc(ort)}${b.datum ? ' · ' + esc(formatDateDe(b.datum)) : ''}</small></div>`,
       ).addTo(lg);
     }
-    if (mitOrt.length) { const bd = L.latLngBounds(mitOrt.map((b) => [b.ort!.lat!, b.ort!.lon!] as [number, number])); m.fitBounds(bd.pad(0.3), { maxZoom: 6, animate: false }); }
-  }, [mitOrt]);
+    // Nur neu einpassen, wenn sich die Biere ändern – nicht, wenn ein Foto nachlädt
+    if (mitOrt.length && gepasst.current !== mitOrt) { gepasst.current = mitOrt; const bd = L.latLngBounds(mitOrt.map((b) => [b.ort!.lat!, b.ort!.lon!] as [number, number])); m.fitBounds(bd.pad(0.3), { maxZoom: 6, animate: false }); }
+  }, [mitOrt, fotos]);
   useEffect(() => { const t = setTimeout(() => map.current?.invalidateSize(), 60); return () => clearTimeout(t); }, [full]);
   return (
     <>
@@ -236,10 +258,11 @@ function LiterUebersicht({ freunde, biere, anMich }: { freunde: Freundschaft[]; 
 
 function Neueste({ biere }: { biere: FreundBier[] }) {
   const top = biere.slice(0, 12);
+  const fotos = useFreundFotos(top);
   return (
     <section className="paper neueste"><h2>Zuletzt bei deinen Freunden</h2>
       <ul>{top.map((b) => (
-        <li key={b.freund + b.verkostung}><span className="fav" style={{ background: farbeVon(b.freund) }}>{kuerzel(b.benutzername ?? '?')}</span>
+        <li key={b.freund + b.verkostung}>{b.foto && fotos[b.foto] ? <img className="fthumb" src={fotos[b.foto]} alt="" style={{ borderColor: farbeVon(b.freund) }} /> : <span className="fav" style={{ background: farbeVon(b.freund) }}>{kuerzel(b.benutzername ?? '?')}</span>}
           <span><b>{b.bier ?? 'Unbekanntes Bier'}</b><small>@{b.benutzername} · {[b.stil, b.ort?.name].filter(Boolean).join(' · ')}{b.datum ? ' · ' + formatDateDe(b.datum) : ''}</small></span>
           {b.land && <Flag code={b.land} />}{b.bewertung != null && <Score value={b.bewertung} />}
         </li>))}</ul>

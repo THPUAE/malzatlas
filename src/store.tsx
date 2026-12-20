@@ -5,6 +5,7 @@ import { isArtifact } from './services/platform';
 import type { Session } from '@supabase/supabase-js';
 import { cloudConfigured, currentSession, onAuth, syncRepo, type SyncState } from './services/cloud';
 import { buildSample } from './lib/sample';
+import { cityToPlace, loadCities, resolvePlaceText } from './lib/geo';
 
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
 
@@ -109,6 +110,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [repo]);
   useEffect(() => { setReady(false); setUrls({}); pending.current.clear(); reload(); }, [reload]);
+  // Einmalige Nachbesserung: Orte, die nur als Text gespeichert sind (kein Vorschlag angetippt), bekommen einen Kartenpunkt.
+  const ortVersucht = useRef(new Set<string>());
+  useEffect(() => {
+    if (sampleMode || !repo || !ready) return;
+    const offen = data.tastings.filter((t) => t.place?.name && t.place.lat === undefined && !ortVersucht.current.has(t.id));
+    if (!offen.length) return;
+    offen.forEach((t) => ortVersucht.current.add(t.id));
+    (async () => {
+      try {
+        const list = await loadCities();
+        const neu: Tasting[] = [];
+        for (const t of offen) {
+          const c = resolvePlaceText(list, t.place!.name);
+          if (c) neu.push({ ...t, place: { ...cityToPlace(c, 'text'), name: c.name }, updatedAt: new Date().toISOString() });
+        }
+        for (const t of neu) await repo.putTasting(t);
+        if (neu.length) setData((d) => ({ ...d, tastings: d.tastings.map((x) => neu.find((n) => n.id === x.id) ?? x) }));
+      } catch { /* Ortsliste nicht erreichbar – beim nächsten Start erneut */ }
+    })();
+  }, [data.tastings, sampleMode, repo, ready]);
   // Änderungen von anderen Geräten: nur die eigene Sammlung neu laden, nicht die Beispielansicht.
   reloadRef.current = () => { if (!sampleMode) void reload(); };
 
