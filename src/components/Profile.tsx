@@ -4,6 +4,7 @@ import { makeBackup, planImport, tastingsCsv } from '../lib/backup';
 import { blobToDataUrl, dataUrlToBlob } from '../lib/image';
 import { isArtifact, saveFile } from '../services/platform';
 import { offAvailable, offEnabled, setOffEnabled } from '../services/catalog';
+import { adresseAn, adresseVerfuegbar, setAdresseAn } from '../services/adresse';
 import { ocrAvailable, ocrEnabled, setOcrEnabled } from '../services/ocr';
 import { todayLocal } from '../lib/dates';
 import { Icon } from './ui';
@@ -24,6 +25,7 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
   const [busy, setBusy] = useState(false);
   const [off, setOff] = useState(offEnabled());
   const [ocr, setOcr] = useState(ocrEnabled());
+  const [adr, setAdr] = useState(adresseAn());
   const [consent, setConsent] = useState(() => { try { return localStorage.getItem('malzatlas.aiConsent') ?? ''; } catch { return ''; } });
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -121,6 +123,7 @@ export function Profile({ onDone, focusKi = false }: { onDone?(): void; focusKi?
         <p>{isArtifact ? 'In Claude liest die Claude-Bildanalyse deine Etiketten (nach Freigabe, ohne GPS- und EXIF-Daten).' : 'Die Texterkennung läuft direkt auf diesem Gerät. Danach gleicht Malzatlas Namen, Brauerei und Stil mit deiner Sammlung und dem eingebauten Katalog ab, korrigiert Lesefehler und ergänzt bekannte Angaben.'}</p>
         {ocrAvailable() && <label className="switch"><input type="checkbox" checked={ocr} onChange={(e) => { setOcr(e.target.checked); setOcrEnabled(e.target.checked); }} /> Texterkennung auf dem Gerät</label>}
         {offAvailable() && <label className="switch"><input type="checkbox" checked={off} onChange={(e) => { setOff(e.target.checked); setOffEnabled(e.target.checked); }} /> Barcode bei Open Food Facts nachschlagen (sendet nur die Nummer, standardmäßig an)</label>}
+        {adresseVerfuegbar() && <label className="switch"><input type="checkbox" checked={adr} onChange={(e) => { setAdr(e.target.checked); setAdresseAn(e.target.checked); }} /> Straße und Hausnummer bei OpenStreetMap ermitteln (sendet nur die Koordinaten, standardmäßig an)</label>}
         <p className="note">{isArtifact ? "Claude-Freigabe" : "KI-Freigabe"}: <strong>{consent === 'always' ? 'immer erlaubt' : 'jedes Mal fragen'}</strong> {consent === 'always' && <button type="button" className="linkbtn" onClick={() => { try { localStorage.removeItem('malzatlas.aiConsent'); } catch { /* */ } setConsent(''); }}>Zurücksetzen</button>}</p>
         {!isArtifact && (
           <KiSetup focus={focusKi} />

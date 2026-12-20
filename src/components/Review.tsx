@@ -17,7 +17,7 @@ export const TAGS = ['malzig', 'hopfig', 'fruchtig', 'würzig', 'röstig', 'sü�
 interface Props {
   form: ReviewForm; setForm(f: ReviewForm | ((f: ReviewForm) => ReviewForm)): void; photos: Partial<Record<PhotoSide, PhotoRef>>; isEdit: boolean;
   matches: Match[]; linkBeer: string | null; setLinkBeer(v: string | 'neu' | null): void; lockedBeer: boolean; locNote: string; pending: boolean;
-  onPhotos(): void; onRetryAnalysis(): void; saving: boolean; onSave(): void; dupWarn: string | null; onForceSave(): void; onCancelDup(): void; onKeepDraft(): void; onDiscard(): void; onScanBarcode?(): void; barcodeNote?: string; onAddPhoto?(origin: 'kamera' | 'galerie'): void; photoBusy?: boolean;
+  onPhotos(): void; onRetryAnalysis(): void; saving: boolean; onSave(): void; dupWarn: string | null; onForceSave(): void; onCancelDup(): void; onKeepDraft(): void; onDiscard(): void; onScanBarcode?(): void; barcodeNote?: string; onAddPhoto?(origin: 'kamera' | 'galerie'): void; photoBusy?: boolean; addressNote?: string;
 }
 
 function Thumb({ p, label }: { p?: PhotoRef; label: string }) {
@@ -150,6 +150,9 @@ export function Review(props: Props) {
         </Field>
         <Field form={form} field="place" label="Trinkort" help={props.locNote ? <p className="small muted">{props.locNote} Wähle die Stadt einfach selbst.</p> : form.meta.place?.source === 'exif' || form.meta.place?.source === 'gerät' ? <p className="small muted">Vorschlag aus dem Foto bzw. Gerät – bitte bestätigen oder ändern.</p> : null}>
           <CityPicker id="drinkplace" label="Stadt" value={form.place} text={form.placeText} onChange={(p, t) => setForm((f) => touch(touch(f, 'place', p), 'placeText', t))} />
+        </Field>
+        <Field form={form} field="address" label="Straße und Hausnummer (optional)" help={props.addressNote ? <p className="small muted">{props.addressNote}</p> : null}>
+          <input value={form.address ?? ''} onChange={(e) => set('address', e.target.value)} placeholder="z. B. Kreuzstraße 4" autoComplete="street-address" />
         </Field>
         <Field form={form} field="date" label="Datum" help={dateBad ? <p className="small warn">Ungültiges Datum.</p> : !form.date ? <p className="small muted">Kein Aufnahmedatum vorhanden – „Datum wählen“ oder offen lassen.</p> : null}>
           <div className="row gap">

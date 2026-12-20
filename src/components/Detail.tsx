@@ -49,6 +49,7 @@ export function Detail({ beerId, onClose, onRetaste, onEdit }: { beerId: string;
         <div><dt>Herkunft</dt><dd>{origin ? <>{b.originCountry && <Flag code={b.originCountry} />}{origin}</> : <span className="note">offen</span>}</dd></div>
         <div><dt>Alkoholgehalt</dt><dd>{abvToText(b.abv) || <span className="note">offen</span>}</dd></div>
         {cur?.container && <div><dt>Gebinde</dt><dd>{CONTAINER[cur.container]}{cur.volumeMl ? ` · ${cur.volumeMl} ml` : ''}</dd></div>}
+        {cur?.address && <div><dt>Adresse</dt><dd>{cur.address}</dd></div>}
         {cur?.venue && <div><dt>Lokal</dt><dd>{cur.venue}</dd></div>}
         {b.barcodes.length > 0 && <div><dt>Barcode</dt><dd>{b.barcodes.join(', ')}</dd></div>}
         {b.details.plato !== undefined && <div><dt>Stammwürze</dt><dd>{String(b.details.plato).replace('.', ',')} °P</dd></div>}

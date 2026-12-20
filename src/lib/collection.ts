@@ -173,6 +173,7 @@ export function buildRecords(form: ReviewForm, opts: { tastingId: string; existi
     dateSource: form.meta.date?.touched ? 'manuell' : form.meta.date?.source === 'exif' ? 'exif' : form.meta.date?.source === 'gerät' ? 'gerät' : form.date ? 'manuell' : undefined,
     place: form.place ?? (form.placeText.trim() ? { name: form.placeText.trim(), source: 'text' } : undefined),
     venue: form.venue.trim() || undefined,
+    address: form.address?.trim() || undefined,
     photos: opts.photos,
     container: form.container || undefined,
     volumeMl: vol,
@@ -180,7 +181,7 @@ export function buildRecords(form: ReviewForm, opts: { tastingId: string; existi
     note: form.note.trim() || undefined,
     tags: form.tags,
     reorder: form.reorder,
-    fields: pick(meta, ['date', 'time', 'place', 'placeText', 'venue', 'container', 'volumeText', 'rating', 'note', 'tags', 'reorder']),
+    fields: pick(meta, ['date', 'time', 'place', 'placeText', 'address', 'venue', 'container', 'volumeText', 'rating', 'note', 'tags', 'reorder']),
     createdAt: prev?.createdAt ?? now,
     updatedAt: now,
   };
@@ -200,9 +201,9 @@ export function formFromRecords(beer: Beer, tasting?: Tasting): ReviewForm {
   set('ingredients', beer.details.ingredients); set('plato', beer.details.plato?.toString()); set('ibu', beer.details.ibu?.toString());
   if (tasting) {
     f.date = tasting.date ?? ''; f.time = tasting.time ?? ''; f.place = tasting.place; f.placeText = tasting.place?.name ?? '';
-    f.venue = tasting.venue ?? ''; f.container = tasting.container ?? ''; f.volumeText = tasting.volumeMl ? `${tasting.volumeMl} ml` : '';
+    f.venue = tasting.venue ?? ''; f.address = tasting.address ?? ''; f.container = tasting.container ?? ''; f.volumeText = tasting.volumeMl ? `${tasting.volumeMl} ml` : '';
     f.rating = tasting.rating; f.tags = [...tasting.tags]; f.note = tasting.note ?? ''; f.reorder = tasting.reorder;
-    for (const k of ['date', 'place', 'venue', 'container', 'volumeText', 'rating', 'note']) meta[k] = { status: 'bestätigt', source: 'manuell', touched: true };
+    for (const k of ['date', 'place', 'address', 'venue', 'container', 'volumeText', 'rating', 'note']) meta[k] = { status: 'bestätigt', source: 'manuell', touched: true };
   }
   f.meta = meta;
   return f;

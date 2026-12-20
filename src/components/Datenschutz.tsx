@@ -16,7 +16,7 @@ export function Datenschutz() {
       <p>Deine Biere, Fotos und Einstellungen bleiben im Speicher deines Browsers auf deinem Gerät. Der Betreiber hat darauf keinen Zugriff. Die Texterkennung, die Bierdatenbank, die Städtesuche und die Karten laufen auf deinem Gerät. Der Barcode-Scanner nutzt die Kamera nur, solange er geöffnet ist; die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert. Nachgeschlagen wird nur die Barcode-Nummer.</p>
 
       <h3>Mit Konto</h3>
-      <p>Gespeichert werden deine E-Mail-Adresse, dein Passwort (nur verschlüsselt als Prüfwert), deine Biereinträge, Fotos, dein Profilbild und dein Benutzername. Fotos werden vor dem Hochladen verkleinert, GPS- und andere Metadaten werden entfernt. Als Ort wird nur die Stadt mit den Koordinaten ihres Zentrums gespeichert, nie deine genaue Position.</p>
+      <p>Gespeichert werden deine E-Mail-Adresse, dein Passwort (nur verschlüsselt als Prüfwert), deine Biereinträge, Fotos, dein Profilbild und dein Benutzername. Fotos werden vor dem Hochladen verkleinert, GPS- und andere Metadaten werden entfernt. Als Ort wird die Stadt mit den Koordinaten ihres Zentrums gespeichert, dazu optional Straße und Hausnummer als Text – nie die genauen Koordinaten. Die Adresse sehen Freunde nicht.</p>
       <p>Dafür nutzt Malzatlas den Dienst Supabase (Supabase Inc.) als Auftragsverarbeiter. Die Daten liegen auf Servern in der Region {SUPABASE_REGION}. Rechtsgrundlage ist die Bereitstellung der App, die du nutzt (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
       <h3>Freunde und gemeinsame Bierdatenbank</h3>
@@ -26,9 +26,10 @@ export function Datenschutz() {
       <h3>Dienste anderer Anbieter</h3>
       <ul>
         <li><b>GitHub Pages</b> (GitHub Inc., USA) liefert die App aus. Dabei verarbeitet GitHub technisch notwendig deine IP-Adresse.</li>
+        <li><b>OpenStreetMap Nominatim</b> (OpenStreetMap Foundation, Vereinigtes Königreich; dafür gilt ein Angemessenheitsbeschluss der EU): Wenn ein Standort bekannt ist (Kamera-Standort oder Ortsdaten im Foto), werden einmal die Koordinaten gesendet, um Straße und Hausnummer zu ermitteln, technisch auch deine IP-Adresse. Gespeichert wird nur die Adresse als Text. Abschaltbar im Profil. Adressdaten © OpenStreetMap-Mitwirkende (ODbL).</li>
         <li><b>Open Food Facts</b> (Frankreich): Beim Scannen wird nur die Barcode-Nummer abgefragt, technisch auch deine IP-Adresse. Abschaltbar im Profil.</li>
         <li><b>Google Gemini</b> (Google, USA): nur wenn du selbst einen Schlüssel einrichtest. Dann gehen verkleinerte Etikettenfotos ohne Metadaten an Google. Im kostenlosen Tarif darf Google sie zur Verbesserung seiner Dienste nutzen. Rechtsgrundlage ist deine Einwilligung beim Einrichten (Art. 6 Abs. 1 lit. a DSGVO), Widerruf jederzeit mit „Schlüssel entfernen“.</li>
-        <li><b>Standort:</b> Nur wenn du es im Browser erlaubst, wird beim Fotografieren oder bei „Im Glas / vom Fass“ einmal der Standort abgefragt, um die Stadt zu bestimmen. Das passiert auf deinem Gerät.</li>
+        <li><b>Standort:</b> Nur wenn du es im Browser erlaubst, wird beim Fotografieren oder bei „Im Glas / vom Fass“ einmal der Standort abgefragt (auch beim Barcode-Scan). Die Stadt wird auf deinem Gerät bestimmt; für Straße und Hausnummer siehe OpenStreetMap oben.</li>
       </ul>
 
       <h3>Cookies und Tracking</h3>

@@ -19,6 +19,8 @@ await ctx.addInitScript(() => {
     return c.captureStream(15);
   };
 });
+const adrUrls = [];
+await ctx.route('https://nominatim.openstreetmap.org/**', (r) => { adrUrls.push(r.request().url()); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ name: 'Pinkus Müller', type: 'pub', address: { road: 'Kreuzstraße', house_number: '4', city: 'Münster' } }) }); });
 const page = await ctx.newPage();
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 const dataUrl = (f) => 'data:image/png;base64,' + readFileSync(f).toString('base64');
@@ -40,6 +42,10 @@ ok('Hinweis nennt Quelle', await page.getByText('„Augustiner Edelstoff“ aus 
 ok('Scanner nach dem Treffer geschlossen (Kamera aus)', (await page.getByRole('dialog', { name: 'Barcode scannen' }).count()) === 0);
 await page.waitForFunction(() => document.querySelector('#drinkplace')?.value === 'Münster', null, { timeout: 8000 }).catch(() => {});
 ok('Ohne Foto: Ort per Standort (nur Stadt) übernommen', (await page.locator('#drinkplace').inputValue()) === 'Münster', await page.locator('#drinkplace').inputValue());
+await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Kreuzstraße 4'), null, { timeout: 8000 }).catch(() => {});
+const adr = await page.getByRole('group', { name: 'Straße und Hausnummer (optional)', exact: true }).locator('input').inputValue().catch(() => '');
+ok('Straße und Hausnummer automatisch (OpenStreetMap), nur Koordinaten gesendet', adr === 'Kreuzstraße 4' && adrUrls.length === 1 && /lat=51\.96\d*&lon=7\.62\d*&zoom=18/.test(adrUrls[0]) && !/4105250024335|Augustiner/.test(adrUrls[0]), adr + ' ' + adrUrls.join(','));
+ok('Quellenangabe OpenStreetMap sichtbar', await page.getByText('Adressdaten © OpenStreetMap-Mitwirkende – bitte prüfen.').isVisible().catch(() => false));
 const heute = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
 ok('Ohne Foto: Datum des Scans eingetragen', (await page.getByLabel('Datum wählen').inputValue().catch(() => '')) === heute);
 const fc = page.waitForEvent('filechooser');

@@ -106,6 +106,8 @@ export interface Tasting {
   time?: string;
   dateSource?: 'exif' | 'gerät' | 'manuell' | 'beispiel';
   place?: Place;
+  /** Straße und Hausnummer (optional, privat – nie für Freunde sichtbar) */
+  address?: string;
   venue?: string;
   photos: Partial<Record<PhotoSide, PhotoRef>>;
   container?: Container;
@@ -165,6 +167,7 @@ export interface ReviewForm {
   time: string;
   place?: Place;
   placeText: string;
+  address?: string;
   venue: string;
   rating?: number;
   tags: string[];

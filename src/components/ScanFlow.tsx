@@ -18,6 +18,7 @@ import { recognizeText, ocrEnabled, ocrAvailable, nameFromLines } from '../servi
 import { lexiconFor } from '../lib/lexicon';
 import { refineForm } from '../lib/refine';
 import { BarcodeScanner } from './BarcodeScanner';
+import { adresseVon, type Adresse } from '../services/adresse';
 import { canGeolocate, isArtifact, locateOnce } from '../services/platform';
 import { buildRecords, duplicateHint, formFromRecords, findMatches } from '../lib/collection';
 import { abvToText } from '../lib/parse';
@@ -55,6 +56,26 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
   const [locNote, setLocNote] = useState('');
   const [scanner, setScanner] = useState(false);
   const [bcNote, setBcNote] = useState('');
+  const [adrNote, setAdrNote] = useState('');
+  /** Straße/Hausnummer per OpenStreetMap: nur die Koordinaten gehen raus, gespeichert wird nur der Text. */
+  const adrP = useRef<Promise<Adresse | null> | null>(null);
+  /** Startet die Abfrage; übernommen wird erst mit adresseAnwenden(), nachdem der Ablauf sein Formular gesetzt hat. */
+  function adresseHolen(lat: number, lon: number) { adrP.current = adresseVon(lat, lon).catch(() => null); }
+  async function adresseAnwenden() {
+    const p = adrP.current; adrP.current = null;
+    if (!p) return;
+    try {
+      const a = await p;
+      if (!a) return;
+      setDraft((d) => {
+        let f = d.form;
+        if (!f.address?.trim() && !f.meta.address?.touched) f = { ...f, address: a.strasse, meta: { ...f.meta, address: { status: 'prüfen', source: 'gerät', evidence: 'Aus dem Standort ermittelt (Adressdaten © OpenStreetMap-Mitwirkende)' } } };
+        if (a.lokal && !f.venue.trim() && !f.meta.venue?.touched) f = { ...f, venue: a.lokal, meta: { ...f.meta, venue: { status: 'prüfen', source: 'gerät', evidence: 'Lokal in der Nähe laut OpenStreetMap' } } };
+        return f === d.form ? d : { ...d, form: f };
+      });
+      setAdrNote('Adressdaten © OpenStreetMap-Mitwirkende – bitte prüfen.');
+    } catch { /* Adresse ist optional */ }
+  }
   const [unerkannt, setUnerkannt] = useState(false);
   const [glasPopup, setGlasPopup] = useState<null | 'glas' | 'unerkannt'>(null);
   const [fassHit, setFassHit] = useState<{ hit: SearchHit | null; name: string } | null>(null);
@@ -215,6 +236,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       if (gpsSides.length) {
         try {
           const cities = await loadCities();
+          { const g0 = gpsRef.current[gpsSides[0]]!; adresseHolen(g0.lat, g0.lon); }
           for (const side of gpsSides) {
             const g = gpsRef.current[side]!;
             const c = reverseGeocode(cities, g.lat, g.lon);
@@ -227,6 +249,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           const pos = await locateOnce();
           if (pos.accuracy > 3000) upd(1, 'fehler', 'Standort zu ungenau – bitte Stadt wählen.');
           else {
+            if (pos.accuracy <= 150) adresseHolen(pos.lat, pos.lon);
             const cities = await loadCities();
             const c = reverseGeocode(cities, pos.lat, pos.lon);
             const side = sidesWithMeta.find((x) => metas[x]?.origin === 'kamera')!;
@@ -348,6 +371,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     setDraft(d);
     if (!isEdit) await s.saveDraft({ ...d, updatedAt: nowIso() }).catch(() => undefined);
     setStage('pruefen');
+    void adresseAnwenden();
   }
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -360,6 +384,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     if (gpsSides.length) {
       try {
         const cities = await loadCities();
+        { const g0 = gpsRef.current[gpsSides[0]]!; adresseHolen(g0.lat, g0.lon); }
         for (const side of gpsSides) { const g = gpsRef.current[side]!; const c = reverseGeocode(cities, g.lat, g.lon); metas[side] = { ...metas[side]!, place: c ? cityToPlace(c, 'gps-foto') : undefined }; }
       } catch { /* Ortsliste nicht erreichbar – Stadt lässt sich von Hand wählen */ }
       gpsRef.current = {}; // genaue Positionen werden verworfen
@@ -392,6 +417,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     if (hit?.beerId) setLinkBeer(hit.beerId);
     setDraft((d) => ({ ...d, photoMeta: metas, source: d.photos.front || d.photos.back ? d.source : 'manuell', form }));
     setStage('pruefen');
+    void adresseAnwenden();
     // Galeriefoto ohne Ortsdaten: NICHT den aktuellen Standort nehmen (das Foto kann von woanders stammen)
     if (nurGalerie && !form.place && !form.meta.place?.touched) { setLocNote('Im Foto ist kein Ort gespeichert – bitte „Stadt suchen“.'); return; }
     // Trinkort: einmalige Standortabfrage (nur Stadt), wenn noch keiner bekannt ist
@@ -404,10 +430,12 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     try {
       const pos = await locateOnce();
       if (pos.accuracy > 3000) return;
+      if (pos.accuracy <= 150) adresseHolen(pos.lat, pos.lon);
       const c = reverseGeocode(await loadCities(), pos.lat, pos.lon);
       if (!c) return;
       const place = cityToPlace(c, 'gerät');
       setDraft((d) => (d.form.place || d.form.placeText || d.form.meta.place?.touched ? d : { ...d, form: { ...d.form, place, placeText: place.name, meta: { ...d.form.meta, place: { status: 'erkannt', source: 'gerät', evidence: 'Einmalige Standortabfrage, Stadt als Vorschlag' } } } }));
+      void adresseAnwenden();
     } catch (e) { setLocNote((e as Error).message); }
   }
 
@@ -578,7 +606,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           saving={saving} onSave={() => save()} dupWarn={dupWarn} onForceSave={() => { setDupWarn(null); save(true); }} onCancelDup={() => setDupWarn(null)}
           onKeepDraft={keepDraft} onDiscard={discard}
           onScanBarcode={() => { setBcNote(''); setScanner(true); }} barcodeNote={bcNote}
-          onAddPhoto={(o) => pick('front', o)} photoBusy={busySide !== null}
+          onAddPhoto={(o) => pick('front', o)} photoBusy={busySide !== null} addressNote={adrNote}
         />
       )}
       {scanner && <BarcodeScanner onCode={(c) => { if (stage !== 'pruefen') setStage('pruefen'); void barcodeGescannt(c); }} onClose={() => setScanner(false)} />}

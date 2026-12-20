@@ -66,11 +66,11 @@ const csvCell = (v: unknown) => { const s = v === undefined || v === null ? '' :
 /** CSV der Verkostungen (Semikolon, UTF-8 mit BOM für Excel). */
 export function tastingsCsv(beers: Beer[], tastings: Tasting[]): string {
   const byId = new Map(beers.map((b) => [b.id, b]));
-  const head = ['Datum', 'Uhrzeit', 'Bier', 'Brauerei', 'Variante', 'Stil', 'Alkohol', 'Herkunftsland', 'Trinkort', 'Trinkland', 'Lokalität', 'Gebinde', 'Füllmenge ml', 'Bewertung', 'Geschmack', 'Wieder bestellen', 'Notiz', 'Barcode'];
+  const head = ['Datum', 'Uhrzeit', 'Bier', 'Brauerei', 'Variante', 'Stil', 'Alkohol', 'Herkunftsland', 'Trinkort', 'Trinkland', 'Adresse', 'Lokalität', 'Gebinde', 'Füllmenge ml', 'Bewertung', 'Geschmack', 'Wieder bestellen', 'Notiz', 'Barcode'];
   const lines = [head.join(';')];
   for (const t of [...tastings].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))) {
     const b = byId.get(t.beerId);
-    lines.push([t.date ?? '', t.time ?? '', b?.name, b?.brewery, b?.variant, b?.style, abvToText(b?.abv), countryName(b?.originCountry), t.place?.name, countryName(t.place?.country), t.venue, t.container, t.volumeMl,
+    lines.push([t.date ?? '', t.time ?? '', b?.name, b?.brewery, b?.variant, b?.style, abvToText(b?.abv), countryName(b?.originCountry), t.place?.name, countryName(t.place?.country), t.address, t.venue, t.container, t.volumeMl,
       t.rating === undefined ? 'unbewertet' : String(t.rating).replace('.', ','), t.tags.join(', '), t.reorder ?? '', t.note, b?.barcodes.join(' ')].map(csvCell).join(';'));
   }
   return '﻿' + lines.join('\r\n');
