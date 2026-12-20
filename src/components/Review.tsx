@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Candidate, PhotoRef, PhotoSide, Place, ReviewForm } from '../types';
 import { usePhoto } from '../store';
+import { FotoGross } from './FotoGross';
 import { Icon, StarInput, StatusBadge } from './ui';
 import { CityPicker } from './CityPicker';
 import { touch } from '../lib/fields';
@@ -21,7 +22,14 @@ interface Props {
 
 function Thumb({ p, label }: { p?: PhotoRef; label: string }) {
   const url = usePhoto(p ? p.id + ':t' : undefined);
-  return p ? <img src={url} alt={label} className="mini" /> : null;
+  const [gross, setGross] = useState(false);
+  if (!p) return null;
+  return (
+    <>
+      <button type="button" className="thumbbtn" onClick={() => setGross(true)} aria-label={`${label} groß ansehen`}><img src={url} alt="" className="mini" /><span className="lupe"><Icon name="expand" size={13} /></span></button>
+      {gross && <FotoGross id={p.id} label={label} onClose={() => setGross(false)} />}
+    </>
+  );
 }
 
 function Field({ form, field, label, children, help }: { form: ReviewForm; field: string; label: string; children: ReactNode; help?: ReactNode }) {

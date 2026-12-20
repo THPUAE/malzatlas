@@ -635,3 +635,26 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 /* Ausgewählter Ort direkt auf der Karte (Handy und Vollbild); am Computer steht die Liste rechts daneben */
 .canvasWrap:not(.full) .fullsel { max-height: 72%; }
 @media (min-width: 851px) { .canvasWrap:not(.full) .fullsel { display: none; } }
+
+/* Eigenes Foto bei der Namenssuche (Glas / vom Fass) */
+.fassfotoansicht { display: grid; justify-items: center; gap: 6px; width: 100%; padding: 8px; margin-bottom: 10px; background: #f6f5ee; border-radius: 14px; border: 1px solid var(--line); }
+.fassfotoansicht img { max-height: 170px; max-width: 100%; border-radius: 10px; object-fit: contain; }
+.fassfotoansicht.gross img { max-height: 70dvh; }
+.fassfotoansicht small { display: inline-flex; align-items: center; gap: 5px; color: #6f7c74; font-size: .8rem; }
+
+/* Freigaben je Freund */
+.freundesliste li.freundzeile { display: block; }
+.freundzeile .zeile { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.freundzeile .zeile > span:not(.fav) { flex: 1; min-width: 0; }
+.freigabe { margin: 10px 0 2px 44px; display: grid; gap: 8px; }
+.freigabe .note { margin: 0; }
+.freigabe .linkbtn { justify-self: start; color: #a33; }
+.freigabe .switch { grid-column: auto; grid-row: auto; }
+
+/* Foto groß ansehen */
+.thumbbtn { position: relative; padding: 0; border: 0; background: none; border-radius: 10px; cursor: zoom-in; }
+.thumbbtn .lupe { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #ffffffe6; color: var(--green); box-shadow: 0 1px 3px #0003; }
+.fotogross { position: fixed; inset: 0; z-index: 6000; background: #0b1a14f2; display: grid; place-items: center; padding: calc(56px + env(safe-area-inset-top)) 10px calc(40px + env(safe-area-inset-bottom)); touch-action: pinch-zoom; }
+.fotogross img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.fotogross .cross { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; background: #fff; }
+.fotogross small { position: absolute; bottom: calc(12px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: #dfe7e2; }

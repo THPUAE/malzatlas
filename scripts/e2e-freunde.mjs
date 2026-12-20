@@ -17,8 +17,10 @@ const biereVon = {
          { freund: B, benutzername: 'kollege', verkostung: 't2', datum: '2026-12-12', ort: { name: 'München', country: 'DE', lat: 48.14, lon: 11.58 }, gebinde: 'fass', menge_ml: 1000, bewertung: 4.5, bier: 'Augustiner Edelstoff', brauerei: 'Augustiner', stil: 'Helles', land: 'DE' }],
   [C]: [{ freund: C, benutzername: 'kollegin.anna', verkostung: 't3', datum: '2026-11-02', ort: { name: 'Brügge', country: 'BE', lat: 51.21, lon: 3.22 }, gebinde: 'flasche', menge_ml: 330, bewertung: 5, bier: 'Duvel', brauerei: 'Duvel Moortgat', stil: 'Belgian Strong Golden Ale', land: 'BE' }],
 };
-const sichtbar = () => freunde.filter((f) => f.angenommen && (f.von === ME || f.an === ME)).flatMap((f) => biereVon[f.von === ME ? f.an : f.von] ?? []);
+const freigaben = []; // { owner, freund, biere, ort, menge }
+const sichtbarAlt = () => freunde.filter((f) => f.angenommen && (f.von === ME || f.an === ME)).flatMap((f) => biereVon[f.von === ME ? f.an : f.von] ?? []);
 
+const sichtbar = () => sichtbarAlt().flatMap((b) => { const g = freigaben.find((x) => x.owner === b.freund && x.freund === ME); if (g && !g.biere) return []; return [{ ...b, ort: g && !g.ort ? null : b.ort, menge_ml: g && !g.menge ? null : b.menge_ml }]; });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
 const W = Number(process.env.W || 390);
 const ctx = await browser.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 2, locale: 'de-DE', isMobile: W < 800, hasTouch: W < 800 });
@@ -55,6 +57,11 @@ await page.route(SB + '/**', async (route) => {
     if (m === 'POST') { const b = JSON.parse(req.postData() || '{}'); freunde.push({ von: b.von, an: b.an, angenommen: false }); return json(route, null, 201); }
     if (m === 'PATCH') { const von = u.searchParams.get('von').slice(3); const f = freunde.find((x) => x.von === von && x.an === ME); if (f) f.angenommen = true; return json(route, null, 204); }
     if (m === 'DELETE') { const o = [B, C].find((x) => (u.searchParams.get('or') || '').includes(x)); for (let i = freunde.length - 1; i >= 0; i--) if ((freunde[i].von === o || freunde[i].an === o)) freunde.splice(i, 1); return json(route, null, 204); }
+  }
+  if (p === '/rest/v1/malzatlas_freigaben') {
+    if (m === 'GET') return json(route, freigaben.filter((x) => x.owner === ME || x.freund === ME));
+    const b = JSON.parse(req.postData() || '{}'); const i = freigaben.findIndex((x) => x.owner === b.owner && x.freund === b.freund);
+    if (i >= 0) freigaben[i] = b; else freigaben.push(b); return json(route, null, 201);
   }
   if (p === '/rest/v1/rpc/malzatlas_freunde_biere') return json(route, sichtbar());
   return json(route, []);
@@ -99,9 +106,26 @@ await page.getByRole('button', { name: 'Gesamt' }).click();
 await page.screenshot({ path: `${SHOTS}/21-freunde-karte.png`, fullPage: true });
 await page.locator('.freundeKarte').screenshot({ path: `${SHOTS}/21b-freundeskarte.png` });
 await page.locator('.literbox').screenshot({ path: `${SHOTS}/22-liter.png` });
+// Freigaben: was @kollege von mir sieht
+await page.locator('.freundesliste li', { hasText: '@kollege' }).first().getByRole('button', { name: 'Teilen' }).click();
+const panel = page.getByRole('group', { name: 'Was @kollege von dir sieht' });
+await panel.getByLabel('Wie viel ich getrunken habe (Liter)').uncheck();
+await page.waitForTimeout(400);
+ok('Freigabe je Freund: Menge für @kollege ausgeschaltet und gespeichert', freigaben.some((x) => x.owner === ME && x.freund === B && x.menge === false && x.ort === true && x.biere === true), JSON.stringify(freigaben));
+await page.screenshot({ path: `${SHOTS}/24-freigabe.png` });
+// @kollegin.anna teilt keine Orte und keine Mengen mit mir
+freigaben.push({ owner: C, freund: ME, biere: true, ort: false, menge: false });
+await page.getByRole('button', { name: 'Aktualisieren' }).click();
+await page.getByText('1 Bier · ohne Orte · ohne Mengen').waitFor({ timeout: 5000 }).catch(() => {});
+ok('Anzeige, was ein Freund mit mir teilt', await page.getByText('1 Bier · ohne Orte · ohne Mengen').isVisible());
+ok('Freund ohne Mengen-Freigabe nicht in der Liter-Rangliste', !(await page.locator('.literliste').innerText()).includes('kollegin.anna') && await page.getByText(/Nicht in der Rangliste.*@kollegin\.anna/).isVisible());
+await page.waitForTimeout(500);
+ok('Freund ohne Orts-Freigabe nicht auf der Freundeskarte (nur @kollege: 2)', (await page.locator('.fpin').count()) + 2 * (await page.locator('.cluster').count()) <= 2);
 // Freundschaft beenden
-await page.locator('.freundesliste li', { hasText: '@kollegin.anna' }).getByRole('button', { name: 'Entfernen' }).click();
-await page.getByRole('button', { name: 'Beenden' }).click();
+await page.locator('.freundesliste li', { hasText: '@kollegin.anna' }).getByRole('button', { name: 'Teilen' }).click();
+await page.locator('.freigabe').last().screenshot({ path: `${SHOTS}/26-panel.png` });
+await page.getByRole('button', { name: 'Freundschaft beenden' }).click();
+await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/25-beenden.png` }); await page.getByRole('button', { name: 'Beenden', exact: true }).click({ timeout: 5000 });
 await page.getByRole('heading', { name: 'Deine Freunde (1)' }).waitFor();
 ok('Freundschaft beenden entfernt beide Richtungen', !freunde.some((f) => f.von === C || f.an === C));
 // Statistik: eigene Liter

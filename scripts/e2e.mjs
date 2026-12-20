@@ -386,6 +386,7 @@ await page.screenshot({ path: `${SHOTS}/15-vom-fass-suche.png` });
 await rot.click();
 await page.getByRole('button', { name: 'Dein Glas: aus Galerie' }).waitFor();
 ok('Vom Fass: nach der Auswahl Foto vom Glas per Kamera oder Mediathek möglich', (await page.getByRole('button', { name: 'Dein Glas: Kamera' }).count()) === 1);
+await ctx.grantPermissions(['geolocation']); await ctx.setGeolocation({ latitude: 52.52, longitude: 13.40 }); // Gerät steht in Berlin
 const fcg = page.waitForEvent('filechooser');
 await page.getByRole('button', { name: 'Dein Glas: aus Galerie' }).click();
 await (await fcg).setFiles(FX + 'duvel-brugge-front.jpg');
@@ -394,12 +395,16 @@ await page.screenshot({ path: `${SHOTS}/15b-vom-fass-glas.png` });
 await page.getByRole('button', { name: 'Weiter', exact: true }).click();
 await page.locator('form.review').waitFor();
 ok('Vom Fass: Glasfoto ist im Eintrag', (await page.locator('form.review img, .review img').count()) >= 1);
+await page.waitForTimeout(1500);
+const fassOrt = await page.locator('#drinkplace').inputValue();
+ok('Vom Fass mit Galeriefoto: Ort aus dem Foto (Brügge), nicht der Gerätestandort (Berlin)', fassOrt === 'Brügge', fassOrt);
 const fassName = await field('Biername').locator('input').inputValue();
 await page.getByRole('button', { name: /^Mehr Angaben/ }).click();
 const geb = await field('Gebinde').locator('select').inputValue().catch(() => '?');
 ok('Vom Fass: Auswahl füllt Name und Brauerei, Gebinde = Fass', /Rothaus/.test(fassName) && (await field('Brauerei').locator('input').inputValue()).length > 0 && geb === 'fass', `${fassName} / ${geb}`);
 await page.screenshot({ path: `${SHOTS}/16-vom-fass-pruefen.png` });
 await page.getByRole('button', { name: 'Verwerfen' }).click();
+await ctx.clearPermissions();
 
 // ---- Glasfoto ohne Etikett: Hinweis führt zur Suche, Foto bleibt
 await page.goto(BASE + '#sammlung');
@@ -411,11 +416,22 @@ ok('Nicht erkanntes Foto: Popup empfiehlt „Im Glas / vom Fass“', await glasP
 await page.screenshot({ path: `${SHOTS}/15b-glas-popup.png` });
 await page.keyboard.press('Escape');
 ok('Escape schließt nur das Popup, der Scan bleibt offen', !(await glasPop.isVisible().catch(() => false)) && (await page.locator('form.review').isVisible()));
+await page.getByRole('button', { name: 'Vorderseite groß ansehen' }).click();
+const fg = page.getByRole('dialog', { name: 'Vorderseite' });
+ok('Foto im Entwurf/Prüfen lässt sich groß ansehen', await fg.locator('img').isVisible());
+await page.screenshot({ path: `${SHOTS}/15f-foto-gross.png` });
+await page.keyboard.press('Escape');
+ok('Escape schließt nur das große Foto', !(await fg.isVisible()) && await page.locator('form.review').isVisible());
 const hinweis = page.getByRole('button', { name: /Bier nicht erkannt\? Im Glas oder vom Fass/ });
 ok('Nicht erkanntes Glasfoto: Hinweis auf die Suche erscheint', await hinweis.isVisible().catch(() => false));
 await page.screenshot({ path: `${SHOTS}/15c-nicht-erkannt.png` });
 if (await hinweis.count()) {
   await hinweis.click();
+  await page.locator('.fassfotoansicht img').waitFor({ timeout: 5000 }).catch(() => {});
+  ok('Namenssuche zeigt das eigene Foto zum Nachschauen', await page.locator('.fassfotoansicht img').isVisible());
+  await page.getByRole('button', { name: 'Dein Foto vergrößern' }).click();
+  ok('Foto lässt sich vergrößern', await page.locator('.fassfotoansicht.gross').isVisible());
+  await page.screenshot({ path: `${SHOTS}/15e-suche-mit-foto.png` });
   await page.getByLabel('Biername oder Brauerei').fill('tripel karm');
   await page.locator('.fasshits button').first().click({ timeout: 15000 });
   ok('Glasfoto bleibt nach der Suche erhalten', (await page.locator('.slots.one .shot img').count()) === 1);

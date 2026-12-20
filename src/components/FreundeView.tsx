@@ -11,8 +11,8 @@ import { formatDateDe } from '../lib/dates';
 import { countryName } from '../lib/countries';
 import { literSumme, literText, type Zeitraum } from '../lib/liter';
 import {
-  anfragen, annehmen, entfernen, FreundeFehler, freundeBiere, freundschaften, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
-  type FreundBier, type Freundschaft, type Nutzer,
+  ALLES, anfragen, annehmen, entfernen, FreundeFehler, freigaben, freundeBiere, freundschaften, setzeFreigabe, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
+  type Freigabe, type FreundBier, type Freundschaft, type Nutzer,
 } from '../services/freunde';
 import { mapDataBase, unwrap } from './MapView';
 
@@ -27,14 +27,15 @@ export function FreundeView() {
   const [fehler, setFehler] = useState<{ text: string; fehlt?: boolean } | null>(null);
   const [liste, setListe] = useState<Freundschaft[]>([]);
   const [biere, setBiere] = useState<FreundBier[]>([]);
+  const [fg, setFg] = useState<{ meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean }>({ meine: new Map(), anMich: new Map(), fehlt: false });
   const [laedt, setLaedt] = useState(false);
 
   const laden = useCallback(async () => {
     setLaedt(true);
     try {
       const n = await meinBenutzername(); setName(n);
-      const [l, b] = await Promise.all([freundschaften(), freundeBiere()]);
-      setListe(l); setBiere(b); setFehler(null);
+      const [l, b, f] = await Promise.all([freundschaften(), freundeBiere(), freigaben()]);
+      setListe(l); setBiere(b); setFg(f); setFehler(null);
     } catch (e) { setFehler({ text: (e as Error).message, fehlt: e instanceof FreundeFehler && e.fehlt }); if (name === undefined) setName(null); }
     finally { setLaedt(false); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,12 +63,12 @@ export function FreundeView() {
         <section className="paper"><h2>Freunde</h2>
           <p className="note">Du bist <b>@{name}</b>.</p>
           <NutzerSuche liste={liste} onChange={laden} />
-          <FreundesListe liste={liste} biere={biere} onChange={laden} />
+          <FreundesListe liste={liste} biere={biere} fg={fg} onChange={laden} />
         </section>
       </div>
-      <LiterUebersicht freunde={freunde} biere={biere} />
+      <LiterUebersicht freunde={freunde} biere={biere} anMich={fg.anMich} />
       {biere.length > 0 && <Neueste biere={biere} />}
-      <p className="note">Freunde sehen von dir Biername, Brauerei, Stil, Land, Datum, Stadt, Gebinde, Menge und Bewertung. Fotos, Notizen und Lokalnamen bleiben privat. Eine Freundschaft kannst du jederzeit beenden.</p>
+      <p className="note">Freunde sehen von dir Biername, Brauerei, Stil, Land, Datum und Bewertung, dazu Stadt und Menge, sofern du das freigibst. Was jeder einzelne Freund sieht, stellst du in der Freundesliste über „Teilen“ ein. Fotos, Notizen und Lokalnamen bleiben immer privat. Eine Freundschaft kannst du jederzeit beenden.</p>
     </div>
   );
 }
@@ -115,7 +116,8 @@ function NutzerSuche({ liste, onChange }: { liste: Freundschaft[]; onChange(): v
   );
 }
 
-function FreundesListe({ liste, biere, onChange }: { liste: Freundschaft[]; biere: FreundBier[]; onChange(): void }) {
+function FreundesListe({ liste, biere, fg, onChange }: { liste: Freundschaft[]; biere: FreundBier[]; fg: { meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean }; onChange(): void }) {
+  const [offen, setOffen] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [ende, setEnde] = useState<Freundschaft | null>(null);
   const run = async (f: () => Promise<void>) => { try { setErr(''); await f(); onChange(); } catch (e) { setErr((e as Error).message); } };
@@ -130,14 +132,37 @@ function FreundesListe({ liste, biere, onChange }: { liste: Freundschaft[]; bier
           <button type="button" className="soft small" onClick={() => run(() => entfernen(f.other))}>Ablehnen</button></li>))}</ul></>}
       <h3>Deine Freunde ({fr.length})</h3>
       {fr.length ? <ul>{fr.map((f) => (
-        <li key={f.other}><span className="fav" style={{ background: farbeVon(f.other) }}>{kuerzel(f.name)}</span><span><b>@{f.name}</b><small>{anzahl(f.other)} {anzahl(f.other) === 1 ? 'Bier' : 'Biere'}</small></span>
-          <button type="button" className="linkbtn" onClick={() => setEnde(f)}>Entfernen</button></li>))}</ul>
+        <li key={f.other} className="freundzeile"><div className="zeile"><span className="fav" style={{ background: farbeVon(f.other) }}>{kuerzel(f.name)}</span><span><b>@{f.name}</b><small>{anMichText(fg.anMich.get(f.other), anzahl(f.other))}</small></span>
+          <button type="button" className="soft small" aria-expanded={offen === f.other} onClick={() => setOffen(offen === f.other ? null : f.other)}>Teilen</button></div>
+          {offen === f.other && <FreigabeEinstellen name={f.name} wert={fg.meine.get(f.other) ?? ALLES} fehlt={fg.fehlt} onSave={(v) => run(() => setzeFreigabe(f.other, v))} onEnde={() => setEnde(f)} />}</li>))}</ul>
         : <p className="note">Noch keine Freunde. Suche oben nach einem Benutzernamen.</p>}
       {aus.length > 0 && <><h3>Gesendete Anfragen</h3><ul>{aus.map((f) => (
         <li key={f.other}><span className="fav" style={{ background: farbeVon(f.other) }}>{kuerzel(f.name)}</span><b>@{f.name}</b><span className="note">wartet</span>
           <button type="button" className="linkbtn" onClick={() => run(() => entfernen(f.other))}>Zurückziehen</button></li>))}</ul></>}
       {ende && <Confirm title="Freundschaft beenden?" text={`@${ende.name} sieht dann deine Biere nicht mehr und du nicht mehr die von @${ende.name}.`} confirmLabel="Beenden" danger
         onCancel={() => setEnde(null)} onConfirm={() => { const o = ende.other; setEnde(null); void run(() => entfernen(o)); }} />}
+    </div>
+  );
+}
+
+function anMichText(f: Freigabe | undefined, n: number) {
+  if (f && !f.biere) return 'teilt keine Biere mit dir';
+  const teile = [`${n} ${n === 1 ? 'Bier' : 'Biere'}`];
+  if (f && !f.ort) teile.push('ohne Orte'); if (f && !f.menge) teile.push('ohne Mengen');
+  return teile.join(' · ');
+}
+
+function FreigabeEinstellen({ name, wert, fehlt, onSave, onEnde }: { name: string; wert: Freigabe; fehlt: boolean; onSave(v: Freigabe): void; onEnde(): void }) {
+  const [v, setV] = useState<Freigabe>(wert);
+  const set = (k: keyof Freigabe, x: boolean) => { const n = { ...v, [k]: x }; setV(n); onSave(n); };
+  return (
+    <div className="freigabe" role="group" aria-label={`Was @${name} von dir sieht`}>
+      <p className="note">Was <b>@{name}</b> von dir sieht:</p>
+      {fehlt && <p className="warn">Diese Einstellung ist auf dem Server noch nicht eingerichtet (supabase/freigaben.sql).</p>}
+      <label className="switch"><input type="checkbox" checked={v.biere} disabled={fehlt} onChange={(e) => set('biere', e.target.checked)} /> Meine Biere zeigen</label>
+      <label className="switch"><input type="checkbox" checked={v.biere && v.ort} disabled={fehlt || !v.biere} onChange={(e) => set('ort', e.target.checked)} /> Wo ich getrunken habe (Stadt, Freundeskarte)</label>
+      <label className="switch"><input type="checkbox" checked={v.biere && v.menge} disabled={fehlt || !v.biere} onChange={(e) => set('menge', e.target.checked)} /> Wie viel ich getrunken habe (Liter)</label>
+      <button type="button" className="linkbtn" onClick={onEnde}>Freundschaft beenden</button>
     </div>
   );
 }
@@ -184,13 +209,13 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
   );
 }
 
-function LiterUebersicht({ freunde, biere }: { freunde: Freundschaft[]; biere: FreundBier[] }) {
+function LiterUebersicht({ freunde, biere, anMich }: { freunde: Freundschaft[]; biere: FreundBier[]; anMich: Map<string, Freigabe> }) {
   const s = useStore();
   const [z, setZ] = useState<Zeitraum>('gesamt');
   // Beispieldaten zählen nicht mit
   const ich = literSumme(s.sampleMode ? [] : s.tastings.map((t) => ({ date: t.date, ml: t.volumeMl })), z);
   const rows = [{ id: 'ich', name: 'Du', farbe: 'var(--green)', ...ich },
-    ...freunde.map((f) => ({ id: f.other, name: '@' + f.name, farbe: farbeVon(f.other), ...literSumme(biere.filter((b) => b.freund === f.other).map((b) => ({ date: b.datum, ml: b.menge_ml })), z) }))]
+    ...freunde.filter((f) => { const g = anMich.get(f.other); return !g || (g.biere && g.menge); }).map((f) => ({ id: f.other, name: '@' + f.name, farbe: farbeVon(f.other), ...literSumme(biere.filter((b) => b.freund === f.other).map((b) => ({ date: b.datum, ml: b.menge_ml })), z) }))]
     .sort((a, b) => b.liter - a.liter);
   const max = Math.max(0.01, ...rows.map((r) => r.liter));
   return (
@@ -203,6 +228,7 @@ function LiterUebersicht({ freunde, biere }: { freunde: Freundschaft[]; biere: F
           <div className="meter" role="img" aria-label={`${literText(r.liter)}`}><div style={{ width: `${(r.liter / max) * 100}%`, background: r.farbe }} /></div>
           <small>{r.mitMenge} {r.mitMenge === 1 ? 'Bier' : 'Biere'} mit Menge{r.ohneMenge ? ` · ${r.ohneMenge} ohne Mengenangabe (nicht mitgezählt)` : ''}</small>
         </li>))}</ul>
+      {freunde.some((f) => { const g = anMich.get(f.other); return g && (!g.biere || !g.menge); }) && <p className="note">Nicht in der Rangliste, weil sie keine Mengen mit dir teilen: {freunde.filter((f) => { const g = anMich.get(f.other); return g && (!g.biere || !g.menge); }).map((f) => '@' + f.name).join(', ')}.</p>}
       <p className="note">Gezählt wird die Menge, die beim Eintrag angegeben ist (z. B. „0,5 l“ vom Etikett oder beim Glas/Fass gewählt).</p>
     </section>
   );

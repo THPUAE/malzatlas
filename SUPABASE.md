@@ -43,3 +43,8 @@ Einmal den Inhalt von `supabase/freunde.sql` im SQL Editor ausführen. Danach w�
 einen Benutzernamen, sucht andere per Benutzername und schickt Anfragen. Erst nach dem Annehmen sehen sich beide
 gegenseitig: Biername, Brauerei, Stil, Land, Datum, Stadt, Gebinde, Menge und Bewertung. Fotos, Notizen, Lokalnamen
 und E-Mail-Adressen bleiben privat. Die Freundschaft kann jede Seite jederzeit beenden.
+
+## Freigaben je Freund (optional, nach freunde.sql)
+
+`supabase/freigaben.sql` einmal ausführen. Danach legt jede Person pro Freund fest, ob dieser ihre Biere, Trinkorte
+und Mengen sieht (Freunde › Teilen). Ohne Einstellung ist alles freigegeben.

@@ -305,7 +305,18 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
 
   // ---------- Vom Fass: Bier per Suche gewählt (oder frei eingegeben)
   async function fassWahl(hit: SearchHit | null, freiName = '') {
-    let form = mergePhotoMeta(draft.form, [draft.photoMeta?.front, draft.photoMeta?.back]);
+    // Ort aus den GPS-Daten der Fotos (z. B. Galeriebild aus dem Urlaub) – hat Vorrang vor dem aktuellen Gerätestandort
+    const metas = { ...draft.photoMeta };
+    const gpsSides = (['front', 'back'] as const).filter((x) => gpsRef.current[x] && metas[x]);
+    if (gpsSides.length) {
+      try {
+        const cities = await loadCities();
+        for (const side of gpsSides) { const g = gpsRef.current[side]!; const c = reverseGeocode(cities, g.lat, g.lon); metas[side] = { ...metas[side]!, place: c ? cityToPlace(c, 'gps-foto') : undefined }; }
+      } catch { /* Ortsliste nicht erreichbar – Stadt lässt sich von Hand wählen */ }
+      gpsRef.current = {}; // genaue Positionen werden verworfen
+    }
+    const nurGalerie = (['front', 'back'] as const).some((x) => metas[x]) && !(['front', 'back'] as const).some((x) => metas[x]?.origin === 'kamera');
+    let form = mergePhotoMeta(draft.form, [metas.front, metas.back]);
     // Angaben aus einem vorherigen (erfolglosen) Etikett-Scan verwerfen – die Auswahl gilt
     const meta = { ...form.meta };
     for (const k of ['name', 'brewery', 'variant', 'style', 'abvText', 'originCountry', 'barcode', 'volumeText']) if (!meta[k]?.touched) delete meta[k];
@@ -330,8 +341,10 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     if (fassMenge && !form.meta.volumeText?.touched) form = { ...form, volumeText: `${fassMenge} ml`, meta: { ...form.meta, volumeText: { status: 'bestätigt', source: 'manuell', touched: true, evidence: 'Menge beim Glas gewählt' } } };
     if (!form.date) form = { ...form, date: todayLocal(), time: form.time || timeLocal(), meta: { ...form.meta, date: { status: 'erkannt', source: 'gerät', evidence: 'Zeitpunkt der Eingabe' } } };
     if (hit?.beerId) setLinkBeer(hit.beerId);
-    setDraft((d) => ({ ...d, source: d.photos.front || d.photos.back ? d.source : 'manuell', form }));
+    setDraft((d) => ({ ...d, photoMeta: metas, source: d.photos.front || d.photos.back ? d.source : 'manuell', form }));
     setStage('pruefen');
+    // Galeriefoto ohne Ortsdaten: NICHT den aktuellen Standort nehmen (das Foto kann von woanders stammen)
+    if (nurGalerie && !form.place && !form.meta.place?.touched) { setLocNote('Im Foto ist kein Ort gespeichert – bitte „Stadt suchen“.'); return; }
     // Trinkort: einmalige Standortabfrage (nur Stadt), wenn noch keiner bekannt ist
     if (!form.place && !form.placeText && !form.meta.place?.touched && canGeolocate()) {
       try {
@@ -405,7 +418,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       <input ref={fileRefs.kamera} type="file" accept={ACCEPTED} capture="environment" hidden onChange={(e) => { onFiles('kamera', e.target.files); e.target.value = ''; }} />
       <input ref={fileRefs.galerie} type="file" accept={ACCEPTED} multiple hidden onChange={(e) => { onFiles('galerie', e.target.files); e.target.value = ''; }} />
 
-      {stage === 'fass' && <FassSuche onPick={(h) => { setFassHit({ hit: h, name: h.name }); setStage('fassfoto'); }} onFree={(n) => { setFassHit({ hit: null, name: n }); setStage('fassfoto'); }} onBack={() => setStage('fotos')} />}
+      {stage === 'fass' && <FassSuche fotoId={(draft.photos.front ?? draft.photos.back)?.id} onPick={(h) => { setFassHit({ hit: h, name: h.name }); setStage('fassfoto'); }} onFree={(n) => { setFassHit({ hit: null, name: n }); setStage('fassfoto'); }} onBack={() => setStage('fotos')} />}
       {stage === 'fassfoto' && fassHit && (
         <div className="fassfoto">
           <div className="fassgewaehlt"><Icon name="beer" size={20} /><span><b>{fassHit.name}</b>{fassHit.hit && <small>{[fassHit.hit.brewery, fassHit.hit.style].filter(Boolean).join(' · ')}</small>}</span>

@@ -108,3 +108,31 @@ export async function freundeBiere(): Promise<FreundBier[]> {
   pruefe(error);
   return ((data ?? []) as FreundBier[]).map((r) => ({ ...r, menge_ml: r.menge_ml == null ? null : Number(r.menge_ml), bewertung: r.bewertung == null ? null : Number(r.bewertung) }));
 }
+
+// ---- Freigaben je Freund (supabase/freigaben.sql). Ohne Eintrag ist alles freigegeben.
+export interface Freigabe { biere: boolean; ort: boolean; menge: boolean }
+export const ALLES: Freigabe = { biere: true, ort: true, menge: true };
+
+/** Eigene Freigaben (was meine Freunde sehen) und die Freigaben meiner Freunde an mich. */
+export async function freigaben(): Promise<{ meine: Map<string, Freigabe>; anMich: Map<string, Freigabe>; fehlt: boolean }> {
+  const c = await client(); const me = await uid();
+  const { data, error } = await c.from('malzatlas_freigaben').select('owner,freund,biere,ort,menge');
+  if (error) {
+    const code = String(error.code ?? '');
+    if (code === '42P01' || code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? '')) return { meine: new Map(), anMich: new Map(), fehlt: true };
+    pruefe(error);
+  }
+  const meine = new Map<string, Freigabe>(), anMich = new Map<string, Freigabe>();
+  for (const r of (data ?? []) as ({ owner: string; freund: string } & Freigabe)[]) {
+    const f = { biere: r.biere, ort: r.ort, menge: r.menge };
+    if (r.owner === me) meine.set(r.freund, f); else if (r.freund === me) anMich.set(r.owner, f);
+  }
+  return { meine, anMich, fehlt: false };
+}
+
+export async function setzeFreigabe(freund: string, f: Freigabe): Promise<void> {
+  const c = await client(); const me = await uid();
+  const { error } = await c.from('malzatlas_freigaben').upsert({ owner: me, freund, ...f, updated_at: new Date().toISOString() }, { onConflict: 'owner,freund' });
+  if (error && (String(error.code) === '42P01' || String(error.code) === 'PGRST205')) throw new FreundeFehler('Die Freigaben sind auf dem Server noch nicht eingerichtet (supabase/freigaben.sql fehlt).');
+  pruefe(error);
+}
