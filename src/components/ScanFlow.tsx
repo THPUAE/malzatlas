@@ -107,6 +107,13 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
       return n;
     });
     if (name) { setUnerkannt(false); setGlasPopup(null); }
+    // Live gescannt heißt: Das Bier ist jetzt in der Hand. Fehlen Zeit und Ort (z. B. ohne Foto), gelten jetzt und hier.
+    // Galeriefotos ohne Ort bekommen keinen aktuellen Standort, weil sie von woanders stammen können.
+    const nurGalerie = (['front', 'back'] as const).some((x) => draft.photos[x]) && !(['front', 'back'] as const).some((x) => draft.photoMeta?.[x]?.origin === 'kamera');
+    if (!nurGalerie) {
+      setForm((f) => (f.date ? f : { ...f, date: todayLocal(), time: f.time || timeLocal(), meta: { ...f.meta, date: { status: 'erkannt', source: 'gerät', evidence: 'Zeitpunkt des Scans' } } }));
+      if (!draft.form.place && !draft.form.placeText && !draft.form.meta.place?.touched) void ortJetzt();
+    }
     setBcNote(name ? `„${name}“ aus ${quelle} übernommen – bitte kurz prüfen.` : `Barcode ${code} gelesen, aber in keiner Datenbank gefunden. Trag den Namen selbst ein oder suche per Namen.`);
   };
   const hasContent = !!(draft.photos.front || draft.photos.back || draft.form.name.trim());
@@ -388,16 +395,20 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
     // Galeriefoto ohne Ortsdaten: NICHT den aktuellen Standort nehmen (das Foto kann von woanders stammen)
     if (nurGalerie && !form.place && !form.meta.place?.touched) { setLocNote('Im Foto ist kein Ort gespeichert – bitte „Stadt suchen“.'); return; }
     // Trinkort: einmalige Standortabfrage (nur Stadt), wenn noch keiner bekannt ist
-    if (!form.place && !form.placeText && !form.meta.place?.touched && canGeolocate()) {
-      try {
-        const pos = await locateOnce();
-        if (pos.accuracy > 3000) return;
-        const c = reverseGeocode(await loadCities(), pos.lat, pos.lon);
-        if (!c) return;
-        const place = cityToPlace(c, 'gerät');
-        setDraft((d) => (d.form.place || d.form.meta.place?.touched ? d : { ...d, form: { ...d.form, place, placeText: place.name, meta: { ...d.form.meta, place: { status: 'erkannt', source: 'gerät', evidence: 'Einmalige Standortabfrage, Stadt als Vorschlag' } } } }));
-      } catch (e) { setLocNote((e as Error).message); }
-    }
+    if (!form.place && !form.placeText && !form.meta.place?.touched) await ortJetzt();
+  }
+
+  /** Einmalige Standortabfrage: nur die Stadt wird übernommen, die genaue Position verworfen. */
+  async function ortJetzt() {
+    if (!canGeolocate()) return;
+    try {
+      const pos = await locateOnce();
+      if (pos.accuracy > 3000) return;
+      const c = reverseGeocode(await loadCities(), pos.lat, pos.lon);
+      if (!c) return;
+      const place = cityToPlace(c, 'gerät');
+      setDraft((d) => (d.form.place || d.form.placeText || d.form.meta.place?.touched ? d : { ...d, form: { ...d.form, place, placeText: place.name, meta: { ...d.form.meta, place: { status: 'erkannt', source: 'gerät', evidence: 'Einmalige Standortabfrage, Stadt als Vorschlag' } } } }));
+    } catch (e) { setLocNote((e as Error).message); }
   }
 
   // ---------- Speichern
@@ -567,6 +578,7 @@ export function ScanFlow({ init, onClose, onSaved }: { init: ScanInit; onClose()
           saving={saving} onSave={() => save()} dupWarn={dupWarn} onForceSave={() => { setDupWarn(null); save(true); }} onCancelDup={() => setDupWarn(null)}
           onKeepDraft={keepDraft} onDiscard={discard}
           onScanBarcode={() => { setBcNote(''); setScanner(true); }} barcodeNote={bcNote}
+          onAddPhoto={(o) => pick('front', o)} photoBusy={busySide !== null}
         />
       )}
       {scanner && <BarcodeScanner onCode={(c) => { if (stage !== 'pruefen') setStage('pruefen'); void barcodeGescannt(c); }} onClose={() => setScanner(false)} />}

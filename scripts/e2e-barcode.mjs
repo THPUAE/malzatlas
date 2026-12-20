@@ -7,7 +7,7 @@ const SHOTS = process.env.SHOTS || 'test-results'; mkdirSync(SHOTS, { recursive:
 const [bild1, bild2] = process.argv.slice(2);
 const res = []; const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' – ' + i : ''}`); };
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', isMobile: true, hasTouch: true });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', isMobile: true, hasTouch: true, geolocation: { latitude: 51.9607, longitude: 7.6261, accuracy: 30 }, permissions: ['geolocation'] });
 await ctx.addInitScript(() => {
   localStorage.setItem('malzatlas.kontoFrage', 'spaeter');
   window.__kamera = { bild: null, verweigert: false };
@@ -38,6 +38,15 @@ const name = await page.getByRole('group', { name: 'Biername', exact: true }).lo
 ok('Startbildschirm: Barcode live gescannt, Bier aus der Bierdatenbank übernommen', /Augustiner Edelstoff/.test(name), name);
 ok('Hinweis nennt Quelle', await page.getByText('„Augustiner Edelstoff“ aus der Bierdatenbank (Open Food Facts) übernommen – bitte kurz prüfen.').isVisible().catch(() => false));
 ok('Scanner nach dem Treffer geschlossen (Kamera aus)', (await page.getByRole('dialog', { name: 'Barcode scannen' }).count()) === 0);
+await page.waitForFunction(() => document.querySelector('#drinkplace')?.value === 'Münster', null, { timeout: 8000 }).catch(() => {});
+ok('Ohne Foto: Ort per Standort (nur Stadt) übernommen', (await page.locator('#drinkplace').inputValue()) === 'Münster', await page.locator('#drinkplace').inputValue());
+const heute = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+ok('Ohne Foto: Datum des Scans eingetragen', (await page.getByLabel('Datum wählen').inputValue().catch(() => '')) === heute);
+const fc = page.waitForEvent('filechooser');
+await page.getByRole('group', { name: 'Foto hinzufügen' }).getByRole('button', { name: 'Galerie' }).click();
+await (await fc).setFiles('tests/fixtures/front-base.jpg');
+await page.locator('.review-photos img').first().waitFor({ timeout: 10000 }).catch(() => {});
+ok('Nach dem Barcode-Scan lässt sich ein Foto hinzufügen', (await page.locator('.review-photos img').count()) >= 1 && /Augustiner Edelstoff/.test(await page.getByRole('group', { name: 'Biername', exact: true }).locator('input').inputValue()));
 await page.screenshot({ path: `${SHOTS}/bc-02-uebernommen.png` });
 // Unbekannter Code beim Prüfen
 await page.evaluate((u) => { window.__kamera.bild = u; }, dataUrl(bild2));

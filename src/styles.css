@@ -680,3 +680,4 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 .bcbtn{display:flex;align-items:center;gap:8px;width:100%;justify-content:center}
 .bcfeld{display:grid;gap:6px;margin:4px 0 8px}
 .bcfeld .small{margin:0;color:var(--muted,#666)}
+.fotoplus{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--line,#ccc);border-radius:12px;margin:4px 0 8px}

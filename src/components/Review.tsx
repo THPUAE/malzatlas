@@ -17,7 +17,7 @@ export const TAGS = ['malzig', 'hopfig', 'fruchtig', 'würzig', 'röstig', 'sü�
 interface Props {
   form: ReviewForm; setForm(f: ReviewForm | ((f: ReviewForm) => ReviewForm)): void; photos: Partial<Record<PhotoSide, PhotoRef>>; isEdit: boolean;
   matches: Match[]; linkBeer: string | null; setLinkBeer(v: string | 'neu' | null): void; lockedBeer: boolean; locNote: string; pending: boolean;
-  onPhotos(): void; onRetryAnalysis(): void; saving: boolean; onSave(): void; dupWarn: string | null; onForceSave(): void; onCancelDup(): void; onKeepDraft(): void; onDiscard(): void; onScanBarcode?(): void; barcodeNote?: string;
+  onPhotos(): void; onRetryAnalysis(): void; saving: boolean; onSave(): void; dupWarn: string | null; onForceSave(): void; onCancelDup(): void; onKeepDraft(): void; onDiscard(): void; onScanBarcode?(): void; barcodeNote?: string; onAddPhoto?(origin: 'kamera' | 'galerie'): void; photoBusy?: boolean;
 }
 
 function Thumb({ p, label }: { p?: PhotoRef; label: string }) {
@@ -80,6 +80,17 @@ export function Review(props: Props) {
           <Thumb p={photos.front} label="Vorderseite" /><Thumb p={photos.back} label="Rückseite" />
           <button type="button" className="btn ghost sm" onClick={props.onPhotos}><Icon name="image" size={18} /> Fotos ändern</button>
           {props.pending && <button type="button" className="btn ghost sm" onClick={props.onRetryAnalysis}><Icon name="refresh" size={18} /> Analyse jetzt nachholen</button>}
+        </div>
+      )}
+      {!photos.front && !photos.back && props.onAddPhoto && (
+        <div className="fotoplus" role="group" aria-label="Foto hinzufügen">
+          <span className="label">Foto vom Bier <small>(optional)</small></span>
+          {props.photoBusy ? <span className="spinner" aria-label="Foto wird verarbeitet" /> : (
+            <div className="row gap">
+              <button type="button" className="btn ghost sm" onClick={() => props.onAddPhoto!('kamera')}><Icon name="camera" size={18} /> Kamera</button>
+              <button type="button" className="btn ghost sm" onClick={() => props.onAddPhoto!('galerie')}><Icon name="image" size={18} /> Galerie</button>
+            </div>
+          )}
         </div>
       )}
       {props.onScanBarcode && !props.isEdit && (
