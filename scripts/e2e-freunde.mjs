@@ -15,7 +15,9 @@ const profile = [{ user_id: B, benutzername: 'kollege' }, { user_id: C, benutzer
 const freunde = [{ von: C, an: ME, angenommen: false }];
 const biereVon = {
   [B]: [{ freund: B, benutzername: 'kollege', verkostung: 't1', datum: '2026-12-10', ort: { name: 'Taipeh', country: 'TW', lat: 25.03, lon: 121.56 }, gebinde: 'flasche', menge_ml: 500, bewertung: 4, bier: 'Taiwan Beer Gold Medal', brauerei: 'Taiwan Beer', stil: 'Lager', land: 'TW', fotoPfad: B + '/p1_t' },
-         { freund: B, benutzername: 'kollege', verkostung: 't2', datum: '2026-12-12', ort: { name: 'München', country: 'DE', lat: 48.14, lon: 11.58 }, gebinde: 'fass', menge_ml: 1000, bewertung: 4.5, bier: 'Augustiner Edelstoff', brauerei: 'Augustiner', stil: 'Helles', land: 'DE' }],
+         { freund: B, benutzername: 'kollege', verkostung: 't2', datum: '2026-12-12', ort: { name: 'München', country: 'DE', lat: 48.14, lon: 11.58 }, gebinde: 'fass', menge_ml: 1000, bewertung: 4.5, bier: 'Augustiner Edelstoff', brauerei: 'Augustiner', stil: 'Helles', land: 'DE' },
+         { freund: B, benutzername: 'kollege', verkostung: 't4', datum: '2026-08-01', ort: { name: 'Palma' }, gebinde: 'flasche', menge_ml: null, bewertung: null, bier: 'Estrella Damm', brauerei: 'Damm', stil: 'Lager', land: 'ES' },
+         { freund: B, benutzername: 'kollege', verkostung: 't5', datum: '2026-08-02', ort: null, gebinde: 'dose', menge_ml: null, bewertung: null, bier: 'Mahou', brauerei: 'Mahou', stil: 'Lager', land: 'ES' }],
   [C]: [{ freund: C, benutzername: 'kollegin.anna', verkostung: 't3', datum: '2026-11-02', ort: { name: 'Brügge', country: 'BE', lat: 51.21, lon: 3.22 }, gebinde: 'flasche', menge_ml: 330, bewertung: 5, bier: 'Duvel', brauerei: 'Duvel Moortgat', stil: 'Belgian Strong Golden Ale', land: 'BE' }],
 };
 const freigaben = []; // { owner, freund, biere, ort, menge }
@@ -128,7 +130,9 @@ await page.getByText('1 Bier · ohne Orte · ohne Mengen').waitFor({ timeout: 50
 ok('Anzeige, was ein Freund mit mir teilt', await page.getByText('1 Bier · ohne Orte · ohne Mengen').isVisible());
 ok('Freund ohne Mengen-Freigabe nicht in der Liter-Rangliste', !(await page.locator('.literliste').innerText()).includes('kollegin.anna') && await page.getByText(/Nicht in der Rangliste.*@kollegin\.anna/).isVisible());
 await page.waitForTimeout(500);
-ok('Freund ohne Orts-Freigabe nicht auf der Freundeskarte (nur @kollege: 2)', (await page.locator('.fpin').count()) + 2 * (await page.locator('.cluster').count()) <= 2);
+ok('Freund ohne Orts-Freigabe nicht auf der Freundeskarte (nur @kollege: 3)', (await page.locator('.fpin').count()) + 2 * (await page.locator('.cluster').count()) <= 3);
+ok('Nur eingetippter Ort (Palma) erscheint trotzdem auf der Freundeskarte', (await page.locator('.fpin[title*="Estrella"], .leaflet-marker-icon[title*="Estrella"]').count()) + (await page.locator('.cluster').count()) >= 1 && !(await page.locator('.ohneort').innerText().catch(() => '')).includes('Estrella'));
+ok('Biere ohne Kartenpunkt werden mit Grund aufgelistet', /nicht auf der Karte/.test(await page.locator('.ohneort summary').innerText().catch(() => '')) && /Mahou.*kein Ort/.test(await page.locator('.ohneort').textContent().catch(() => '')));
 // Fotos: ohne Freigabe kein Bild, mit Freigabe von @kollege erscheint sein Foto auf der Karte
 ok('Ohne Foto-Freigabe werden keine Fotos geladen', fotoAbrufe.length === 0 && (await page.locator('.fpin.foto').count()) === 0);
 freigaben.push({ owner: B, freund: ME, biere: true, ort: true, menge: true, fotos: true });

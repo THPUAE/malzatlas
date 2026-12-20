@@ -666,3 +666,7 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 .fpin.foto i { position: absolute; right: -6px; bottom: -4px; font-style: normal; color: #fff; font-weight: 800; font-size: .62rem; border-radius: 10px; padding: 2px 5px; border: 2px solid #fff; }
 .fpop img { width: 100%; max-width: 180px; max-height: 150px; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
 .fthumb { flex: none; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; border: 2px solid; }
+
+.ohneort summary{cursor:pointer}
+.ohneort ul{margin:.4rem 0 0;padding-left:1.1rem}
+.ohneort li{margin:.15rem 0}

@@ -418,6 +418,7 @@ await page.keyboard.press('Escape');
 ok('Escape schließt nur das Popup, der Scan bleibt offen', !(await glasPop.isVisible().catch(() => false)) && (await page.locator('form.review').isVisible()));
 await page.getByRole('button', { name: 'Vorderseite groß ansehen' }).click();
 const fg = page.getByRole('dialog', { name: 'Vorderseite' });
+await fg.locator('img').waitFor({ timeout: 5000 }).catch(() => {});
 ok('Foto im Entwurf/Prüfen lässt sich groß ansehen', await fg.locator('img').isVisible());
 await page.screenshot({ path: `${SHOTS}/15f-foto-gross.png` });
 await page.keyboard.press('Escape');

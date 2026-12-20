@@ -15,6 +15,7 @@ import {
   type Freigabe, type FreundBier, type Freundschaft, type Nutzer,
 } from '../services/freunde';
 import { mapDataBase, unwrap } from './MapView';
+import { loadCities, resolvePlaceText, type City } from '../lib/geo';
 
 const FARBEN = ['#c0392b', '#2471a3', '#7d3c98', '#d68910', '#148f77', '#a04000', '#2e4053', '#b03a2e', '#1e8449', '#6c3483'];
 export const farbeVon = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return FARBEN[h % FARBEN.length]; };
@@ -188,7 +189,17 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.MarkerClusterGroup | null>(null);
   const [full, setFull] = useState(false);
-  const mitOrt = useMemo(() => biere.filter((b) => typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'), [biere]);
+  // Ältere Einträge mit nur eingetipptem Ort (z. B. „Palma“) hier auf dem Gerät einer Stadt zuordnen
+  const [staedte, setStaedte] = useState<City[] | null>(null);
+  const brauchtListe = biere.some((b) => b.ort?.name && typeof b.ort.lat !== 'number');
+  useEffect(() => { if (brauchtListe && !staedte) loadCities().then(setStaedte).catch(() => undefined); }, [brauchtListe, staedte]);
+  const aufgeloest = useMemo(() => biere.map((b) => {
+    if (!staedte || !b.ort?.name || typeof b.ort.lat === 'number') return b;
+    const c = resolvePlaceText(staedte, b.ort.name);
+    return c ? { ...b, ort: { ...b.ort, name: c.name, country: c.country, lat: c.lat, lon: c.lon } } : b;
+  }), [biere, staedte]);
+  const mitOrt = useMemo(() => aufgeloest.filter((b) => typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'), [aufgeloest]);
+  const ohneOrt = aufgeloest.filter((b) => !(typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'));
   const fotos = useFreundFotos(mitOrt);
   const gepasst = useRef<FreundBier[] | null>(null);
   useEffect(() => {
@@ -226,7 +237,14 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
         <div ref={el} className="canvas" role="region" aria-label="Karte mit den Bieren deiner Freunde" />
         <div className="mapbtns"><button type="button" className="round" aria-label={full ? 'Vollbild beenden' : 'Freundeskarte im Vollbild'} onClick={() => setFull(!full)}><Icon name={full ? 'shrink' : 'fullscreen'} size={18} /></button></div>
       </div>
-      {biere.length > mitOrt.length && <p className="note">{biere.length - mitOrt.length} {biere.length - mitOrt.length === 1 ? 'Bier' : 'Biere'} ohne Ort sind nicht auf der Karte.</p>}
+      {ohneOrt.length > 0 && (
+        <details className="note ohneort">
+          <summary>{ohneOrt.length} {ohneOrt.length === 1 ? 'Bier ist' : 'Biere sind'} nicht auf der Karte</summary>
+          <ul>{ohneOrt.map((b) => (
+            <li key={b.freund + b.verkostung}><b>@{b.benutzername ?? '?'}</b>: {b.bier ?? 'Unbekanntes Bier'}{b.datum ? ` (${formatDateDe(b.datum)})` : ''} – {b.ort?.name ? `Ort „${b.ort.name}“ nicht gefunden` : 'kein Ort angegeben oder nicht geteilt'}</li>
+          ))}</ul>
+        </details>
+      )}
     </>
   );
 }
