@@ -11,7 +11,7 @@ import { formatDateDe } from '../lib/dates';
 import { countryName } from '../lib/countries';
 import { literSumme, literText, type Zeitraum } from '../lib/liter';
 import {
-  ALLES, anfragen, annehmen, entfernen, FreundeFehler, freigaben, freundeBiere, freundschaften, setzeFreigabe, freundFoto, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
+  ALLES, anfragen, annehmen, entfernen, FreundeFehler, freigaben, freundeBiere, freundschaften, setzeFreigabe, freundFoto, freundProfilbild, meinBenutzername, nameGueltig, normName, setzeBenutzername, sucheNutzer,
   type Freigabe, type FreundBier, type Freundschaft, type Nutzer,
 } from '../services/freunde';
 import { mapDataBase, unwrap } from './MapView';
@@ -124,6 +124,7 @@ function FreundesListe({ liste, biere, fg, onChange }: { liste: Freundschaft[]; 
   const run = async (f: () => Promise<void>) => { try { setErr(''); await f(); onChange(); } catch (e) { setErr((e as Error).message); } };
   const ein = liste.filter((f) => f.status === 'eingehend'), aus = liste.filter((f) => f.status === 'ausgehend'), fr = liste.filter((f) => f.status === 'freund');
   const anzahl = (id: string) => biere.filter((b) => b.freund === id).length;
+  const avatare = useFreundAvatare(fr.map((f) => f.other));
   return (
     <div className="freundesliste">
       {err && <p className="warn" role="alert">{err}</p>}
@@ -133,7 +134,7 @@ function FreundesListe({ liste, biere, fg, onChange }: { liste: Freundschaft[]; 
           <button type="button" className="soft small" onClick={() => run(() => entfernen(f.other))}>Ablehnen</button></li>))}</ul></>}
       <h3>Deine Freunde ({fr.length})</h3>
       {fr.length ? <ul>{fr.map((f) => (
-        <li key={f.other} className="freundzeile"><div className="zeile"><span className="fav" style={{ background: farbeVon(f.other) }}>{kuerzel(f.name)}</span><span><b>@{f.name}</b><small>{anMichText(fg.anMich.get(f.other), anzahl(f.other))}</small></span>
+        <li key={f.other} className="freundzeile"><div className="zeile"><Fav id={f.other} name={f.name} bild={avatare[f.other]} /><span><b>@{f.name}</b><small>{anMichText(fg.anMich.get(f.other), anzahl(f.other))}</small></span>
           <button type="button" className="soft small" aria-expanded={offen === f.other} onClick={() => setOffen(offen === f.other ? null : f.other)}>Teilen</button></div>
           {offen === f.other && <FreigabeEinstellen name={f.name} wert={fg.meine.get(f.other) ?? ALLES} fehlt={fg.fehlt} fotosFehlt={!!fg.fotosFehlt} onSave={(v) => run(() => setzeFreigabe(f.other, v))} onEnde={() => setEnde(f)} />}</li>))}</ul>
         : <p className="note">Noch keine Freunde. Suche oben nach einem Benutzernamen.</p>}
@@ -184,6 +185,25 @@ function useFreundFotos(biere: FreundBier[]): Record<string, string> {
   return urls;
 }
 
+/** Profilbilder der Freunde (sichtbar für bestätigte Freunde). */
+function useFreundAvatare(ids: string[]): Record<string, string> {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const key = [...new Set(ids)].sort().join('|');
+  useEffect(() => {
+    let on = true;
+    for (const id of new Set(ids)) void freundProfilbild(id).then((u) => { if (on && u) setUrls((x) => (x[id] ? x : { ...x, [id]: u })); });
+    return () => { on = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return urls;
+}
+
+/** Rundes Profilbild eines Freundes, sonst seine Initialen. */
+function Fav({ id, name, bild }: { id: string; name: string; bild?: string }) {
+  return bild
+    ? <img className="fav favbild" src={bild} alt="" style={{ borderColor: farbeVon(id) }} />
+    : <span className="fav" style={{ background: farbeVon(id) }}>{kuerzel(name)}</span>;
+}
+
 function FreundeKarte({ biere }: { biere: FreundBier[] }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -201,6 +221,7 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
   const mitOrt = useMemo(() => aufgeloest.filter((b) => typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'), [aufgeloest]);
   const ohneOrt = aufgeloest.filter((b) => !(typeof b.ort?.lat === 'number' && typeof b.ort?.lon === 'number'));
   const fotos = useFreundFotos(mitOrt);
+  const avatare = useFreundAvatare(mitOrt.map((b) => b.freund));
   const gepasst = useRef<FreundBier[] | null>(null);
   useEffect(() => {
     if (!el.current || map.current) return;
@@ -219,17 +240,21 @@ function FreundeKarte({ biere }: { biere: FreundBier[] }) {
     for (const b of mitOrt) {
       const n = b.benutzername ?? '?';
       const url = b.foto ? fotos[b.foto] : undefined;
-      const icon = url
-        ? L.divIcon({ className: 'fpin foto', html: `<span class="fbild" style="border-color:${farbeVon(b.freund)}"><img src="${esc(url)}" alt=""></span><i style="background:${farbeVon(b.freund)}">${esc(kuerzel(n))}</i>`, iconSize: [48, 48], iconAnchor: [24, 24] })
-        : L.divIcon({ className: 'fpin', html: `<span style="background:${farbeVon(b.freund)}">${esc(kuerzel(n))}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+      const av = avatare[b.freund];
+      const fb = farbeVon(b.freund);
+      // Links das Bier, rechts das Profilbild; fehlt eins, füllt das andere den Kreis
+      const bilder = [url, av].filter(Boolean) as string[];
+      const icon = bilder.length
+        ? L.divIcon({ className: 'fpin foto', html: `<span class="fbild${bilder.length === 2 ? ' geteilt' : ''}" style="border-color:${fb}">${bilder.map((u) => `<img src="${esc(u)}" alt="">`).join('')}</span><i style="background:${fb}">${esc(kuerzel(n))}</i>`, iconSize: [48, 48], iconAnchor: [24, 24] })
+        : L.divIcon({ className: 'fpin', html: `<span style="background:${fb}">${esc(kuerzel(n))}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
       const ort = [b.ort?.name, b.ort?.country ? countryName(b.ort.country) : ''].filter(Boolean).join(', ');
       L.marker([b.ort!.lat!, b.ort!.lon!], { icon, title: `@${n}: ${b.bier ?? 'Bier'}` }).bindPopup(
-        `<div class="fpop">${url ? `<img src="${esc(url)}" alt="">` : ''}<b style="color:${farbeVon(b.freund)}">von @${esc(n)}</b><strong>${esc(b.bier ?? 'Unbekanntes Bier')}</strong>${b.stil ? `<small>${esc(b.stil)}</small>` : ''}<small>${esc(ort)}${b.datum ? ' · ' + esc(formatDateDe(b.datum)) : ''}</small></div>`,
+        `<div class="fpop">${url ? `<img src="${esc(url)}" alt="">` : ''}<b class="fpopvon" style="color:${farbeVon(b.freund)}">${av ? `<img class="fpopav" src="${esc(av)}" alt="" style="border-color:${farbeVon(b.freund)}">` : ''}von @${esc(n)}</b><strong>${esc(b.bier ?? 'Unbekanntes Bier')}</strong>${b.stil ? `<small>${esc(b.stil)}</small>` : ''}<small>${esc(ort)}${b.datum ? ' · ' + esc(formatDateDe(b.datum)) : ''}</small></div>`,
       ).addTo(lg);
     }
     // Nur neu einpassen, wenn sich die Biere ändern – nicht, wenn ein Foto nachlädt
     if (mitOrt.length && gepasst.current !== mitOrt) { gepasst.current = mitOrt; const bd = L.latLngBounds(mitOrt.map((b) => [b.ort!.lat!, b.ort!.lon!] as [number, number])); m.fitBounds(bd.pad(0.3), { maxZoom: 6, animate: false }); }
-  }, [mitOrt, fotos]);
+  }, [mitOrt, fotos, avatare]);
   useEffect(() => { const t = setTimeout(() => map.current?.invalidateSize(), 60); return () => clearTimeout(t); }, [full]);
   return (
     <>
@@ -277,10 +302,11 @@ function LiterUebersicht({ freunde, biere, anMich }: { freunde: Freundschaft[]; 
 function Neueste({ biere }: { biere: FreundBier[] }) {
   const top = biere.slice(0, 12);
   const fotos = useFreundFotos(top);
+  const avatare = useFreundAvatare(top.map((b) => b.freund));
   return (
     <section className="paper neueste"><h2>Zuletzt bei deinen Freunden</h2>
       <ul>{top.map((b) => (
-        <li key={b.freund + b.verkostung}>{b.foto && fotos[b.foto] ? <img className="fthumb" src={fotos[b.foto]} alt="" style={{ borderColor: farbeVon(b.freund) }} /> : <span className="fav" style={{ background: farbeVon(b.freund) }}>{kuerzel(b.benutzername ?? '?')}</span>}
+        <li key={b.freund + b.verkostung}>{b.foto && fotos[b.foto] ? <img className="fthumb" src={fotos[b.foto]} alt="" style={{ borderColor: farbeVon(b.freund) }} /> : <Fav id={b.freund} name={b.benutzername ?? '?'} bild={avatare[b.freund]} />}
           <span><b>{b.bier ?? 'Unbekanntes Bier'}</b><small>@{b.benutzername} · {[b.stil, b.ort?.name].filter(Boolean).join(' · ')}{b.datum ? ' · ' + formatDateDe(b.datum) : ''}</small></span>
           {b.land && <Flag code={b.land} />}{b.bewertung != null && <Score value={b.bewertung} />}
         </li>))}</ul>

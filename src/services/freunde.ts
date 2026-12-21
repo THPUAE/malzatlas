@@ -146,6 +146,11 @@ export async function setzeFreigabe(freund: string, f: Freigabe): Promise<void> 
 
 const fotoCache = new Map<string, Promise<string | undefined>>();
 /** Lädt ein Vorschaubild eines Freundes (nur mit dessen Foto-Freigabe erlaubt). */
+/** Profilbild eines bestätigten Freundes (fotos/<uid>/profilbild); ohne Bild oder ohne Recht: undefined. */
+export function freundProfilbild(uid: string): Promise<string | undefined> {
+  return freundFoto(`${uid}/profilbild`);
+}
+
 export function freundFoto(pfad: string): Promise<string | undefined> {
   let p = fotoCache.get(pfad);
   if (!p) {

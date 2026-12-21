@@ -55,3 +55,10 @@ und Mengen sieht (Freunde › Teilen). Ohne Einstellung ist alles freigegeben.
 Biere“. Standardmäßig ist er aus. Nur wenn er für einen Freund an ist, darf dieser die kleinen Vorschaubilder
 (`…_t`) dieser Person aus dem privaten Bucket laden; die großen Fotos bleiben privat. Die Freundeskarte zeigt dann
 das Bierfoto statt der Initialen, ein Tipp darauf zeigt, von wem es ist.
+
+## Profilbilder für Freunde (nach freunde-fotos.sql)
+
+`supabase/freunde-profilbild.sql` einmal ausführen. Bestätigte Freunde dürfen danach genau die Datei
+`<uid>/profilbild` lesen. Das Skript korrigiert außerdem `malzatlas_darf_fotos_sehen`: Der Parameter hieß wie die
+Spalte `owner` und wurde als Spalte gelesen, sodass eine Foto-Freigabe eines Freundes auch die Vorschaubilder
+anderer Freunde lesbar machte. Jetzt gilt die Freigabe nur für die Person, die sie erteilt hat.

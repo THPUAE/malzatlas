@@ -40,7 +40,9 @@ await page.route(SB + '/**', async (route) => {
   if (p.startsWith('/auth/')) return json(route, {});
   if (p.startsWith('/storage/v1/object/fotos/')) {
     const pfad = decodeURIComponent(p.slice('/storage/v1/object/fotos/'.length));
-    const owner = pfad.split('/')[0]; const g = freigaben.find((x) => x.owner === owner && x.freund === ME);
+    const owner = pfad.split('/')[0];
+    if (pfad === B + '/profilbild') return route.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: readFileSync('tests/fixtures/front-base.jpg') });
+    const g = freigaben.find((x) => x.owner === owner && x.freund === ME);
     if (!g?.fotos) return json(route, { error: 'not found' }, 400);
     fotoAbrufe.push(pfad);
     return route.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: readFileSync('tests/fixtures/duvel-brugge-front.jpg') });
@@ -134,7 +136,8 @@ ok('Freund ohne Orts-Freigabe nicht auf der Freundeskarte (nur @kollege: 3)', (a
 ok('Nur eingetippter Ort (Palma) erscheint trotzdem auf der Freundeskarte', (await page.locator('.fpin[title*="Estrella"], .leaflet-marker-icon[title*="Estrella"]').count()) + (await page.locator('.cluster').count()) >= 1 && !(await page.locator('.ohneort').innerText().catch(() => '')).includes('Estrella'));
 ok('Biere ohne Kartenpunkt werden mit Grund aufgelistet', /nicht auf der Karte/.test(await page.locator('.ohneort summary').innerText().catch(() => '')) && /Mahou.*kein Ort/.test(await page.locator('.ohneort').textContent().catch(() => '')));
 // Fotos: ohne Freigabe kein Bild, mit Freigabe von @kollege erscheint sein Foto auf der Karte
-ok('Ohne Foto-Freigabe werden keine Fotos geladen', fotoAbrufe.length === 0 && (await page.locator('.fpin.foto').count()) === 0);
+ok('Profilbild des Freundes in der Freundesliste', (await page.locator('.freundesliste img.favbild').count()) >= 1);
+ok('Ohne Foto-Freigabe werden keine Fotos geladen', fotoAbrufe.length === 0 && (await page.locator('.fpin .fbild.geteilt').count()) === 0);
 freigaben.push({ owner: B, freund: ME, biere: true, ort: true, menge: true, fotos: true });
 await page.getByRole('button', { name: 'Aktualisieren' }).click();
 await page.locator('.fpin.foto img').first().waitFor({ timeout: 8000 }).catch(() => {});
@@ -142,6 +145,7 @@ await page.getByRole('button', { name: 'Freundeskarte im Vollbild' }).click(); a
 await page.screenshot({ path: `${SHOTS}/26b-dbg.png` }); ok('Mit Foto-Freigabe zeigt die Freundeskarte das Bierfoto', (await page.locator('.fpin.foto img').count()) >= 1 && fotoAbrufe.every((x) => x.startsWith(B)), fotoAbrufe.join(',') + ' pins=' + (await page.locator('.fpin').count()) + ' cl=' + (await page.locator('.cluster').count()));
 await page.locator('.fpin.foto').first().click({ force: true });
 await page.locator('.fpop').waitFor({ timeout: 5000 }).catch(() => {});
+ok('Marker: halb Bierfoto, halb Profilbild, mit Initialen', (await page.locator('.fpin.foto .fbild.geteilt img').count()) >= 2 && (await page.locator('.fpin.foto i').first().innerText()).length > 0);
 ok('Tipp aufs Foto zeigt, von welchem Freund es ist', /von @kollege/.test(await page.locator('.fpop').innerText().catch(() => '')));
 await page.screenshot({ path: `${SHOTS}/27-freundeskarte-fotos.png` });
 await page.getByRole('button', { name: 'Vollbild beenden' }).click();

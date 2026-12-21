@@ -681,3 +681,9 @@ button.small { height: 34px; padding: 0 12px; font-size: .86rem; border-radius: 
 .bcfeld{display:grid;gap:6px;margin:4px 0 8px}
 .bcfeld .small{margin:0;color:var(--muted,#666)}
 .fotoplus{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--line,#ccc);border-radius:12px;margin:4px 0 8px}
+.fav.favbild { object-fit: cover; border: 2px solid; padding: 0; background: #fff; }
+.fpin .fbild.geteilt { display: flex; }
+.fpin .fbild.geteilt img { width: 50%; height: 100%; object-fit: cover; }
+.fpin .fbild.geteilt img + img { border-left: 2px solid #fff; }
+.fpopvon { display: flex; align-items: center; gap: 6px; }
+.fpop img.fpopav { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 2px solid; margin: 0; }
