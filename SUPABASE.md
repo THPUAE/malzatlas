@@ -62,3 +62,10 @@ das Bierfoto statt der Initialen, ein Tipp darauf zeigt, von wem es ist.
 `<uid>/profilbild` lesen. Das Skript korrigiert außerdem `malzatlas_darf_fotos_sehen`: Der Parameter hieß wie die
 Spalte `owner` und wurde als Spalte gelesen, sodass eine Foto-Freigabe eines Freundes auch die Vorschaubilder
 anderer Freunde lesbar machte. Jetzt gilt die Freigabe nur für die Person, die sie erteilt hat.
+
+## Gemini-Schlüssel im Konto (optional)
+
+`supabase/ki-schluessel.sql` einmal ausführen. Danach wird ein im Profil eingerichteter Gemini-Schlüssel zusätzlich
+privat in `malzatlas_einstellungen` gespeichert (nur die eigene Person kann die Zeile lesen oder ändern) und nach dem
+Anmelden auf jedem Gerät übernommen. Entfernen im Profil entfernt ihn auch aus dem Konto. Ohne die Tabelle bleibt
+der Schlüssel wie bisher nur auf dem Gerät.

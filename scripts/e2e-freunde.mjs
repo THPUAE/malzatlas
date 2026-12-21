@@ -2,6 +2,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync, readFileSync } from 'node:fs';
 const fotoAbrufe = [];
+const kiUploads = [];
 const BASE = process.env.BASE_URL || 'http://localhost:4173/';
 const SHOTS = process.env.SHOTS || 'test-results';
 mkdirSync(SHOTS, { recursive: true });
@@ -75,6 +76,10 @@ await page.route(SB + '/**', async (route) => {
     const b = JSON.parse(req.postData() || '{}'); const i = freigaben.findIndex((x) => x.owner === b.owner && x.freund === b.freund);
     if (i >= 0) freigaben[i] = b; else freigaben.push(b); return json(route, null, 201);
   }
+  if (p === '/rest/v1/malzatlas_einstellungen') {
+    if (m === 'GET') { const row = { ki: { anbieter: 'gemini', schluessel: 'AIzaKONTO123' }, geaendert: '2026-12-20T10:00:00.000Z' }; return json(route, /vnd\.pgrst\.object/.test(req.headers()['accept'] ?? '') ? row : [row]); }
+    kiUploads.push(req.postData()); return json(route, null, 201);
+  }
   if (p === '/rest/v1/rpc/malzatlas_freunde_biere') return json(route, sichtbar());
   return json(route, []);
 });
@@ -91,6 +96,9 @@ await page.addInitScript(([ME]) => {
 
 await page.goto(BASE + '#freunde');
 await page.getByRole('heading', { name: 'Wähle deinen Benutzernamen' }).waitFor({ timeout: 15000 });
+await page.waitForFunction(() => (localStorage.getItem('malzatlas.ki') ?? '').includes('AIzaKONTO123'), null, { timeout: 8000 }).catch(() => {});
+ok('Gemini-Schlüssel aus dem Konto übernommen (neues Gerät, nichts neu einrichten)', await page.evaluate(() => (localStorage.getItem('malzatlas.ki') ?? '').includes('AIzaKONTO123') && localStorage.getItem('malzatlas.kiFrage') === 'eingerichtet'));
+ok('Schlüssel nicht unnötig zurückgeschrieben', kiUploads.length === 0, String(kiUploads.length));
 ok('Ohne Benutzernamen wird zuerst ein Name abgefragt', true);
 await page.getByLabel('Benutzername').fill('Tim Test');
 ok('Ungültiger Name wird bereinigt bzw. abgelehnt', await page.getByRole('button', { name: 'Speichern' }).isDisabled());

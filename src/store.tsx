@@ -1,3 +1,4 @@
+import { kiAbgleichen } from './services/kiKonto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Beer, Draft, Tasting } from './types';
 import { claudeDbRepo, indexedDbRepo, memoryRepo, type Repo } from './services/storage';
@@ -71,6 +72,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => off();
   }, []);
   const uid = session?.user.id ?? null;
+  // Gemini-Schlüssel mit dem Konto abgleichen (einmal je Anmeldung)
+  useEffect(() => {
+    if (!uid) return;
+    void kiAbgleichen(uid).then((neu) => { if (neu) window.dispatchEvent(new Event('malzatlas-ki')); });
+  }, [uid]);
 
   useEffect(() => {
     if (!authReady) return;

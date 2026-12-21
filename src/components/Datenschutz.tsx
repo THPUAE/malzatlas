@@ -16,7 +16,7 @@ export function Datenschutz() {
       <p>Deine Biere, Fotos und Einstellungen bleiben im Speicher deines Browsers auf deinem Gerät. Der Betreiber hat darauf keinen Zugriff. Die Texterkennung, die Bierdatenbank, die Städtesuche und die Karten laufen auf deinem Gerät. Der Barcode-Scanner nutzt die Kamera nur, solange er geöffnet ist; die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert. Nachgeschlagen wird nur die Barcode-Nummer.</p>
 
       <h3>Mit Konto</h3>
-      <p>Gespeichert werden deine E-Mail-Adresse, dein Passwort (nur verschlüsselt als Prüfwert), deine Biereinträge, Fotos, dein Profilbild und dein Benutzername. Fotos werden vor dem Hochladen verkleinert, GPS- und andere Metadaten werden entfernt. Als Ort wird die Stadt mit den Koordinaten ihres Zentrums gespeichert, dazu optional Straße und Hausnummer als Text – nie die genauen Koordinaten. Die Adresse sehen Freunde nicht.</p>
+      <p>Gespeichert werden deine E-Mail-Adresse, dein Passwort (nur verschlüsselt als Prüfwert), deine Biereinträge, Fotos, dein Profilbild, dein Benutzername und – falls eingerichtet – dein Gemini-Schlüssel (nur für dich lesbar). Fotos werden vor dem Hochladen verkleinert, GPS- und andere Metadaten werden entfernt. Als Ort wird die Stadt mit den Koordinaten ihres Zentrums gespeichert, dazu optional Straße und Hausnummer als Text – nie die genauen Koordinaten. Die Adresse sehen Freunde nicht.</p>
       <p>Dafür nutzt Malzatlas den Dienst Supabase (Supabase Inc.) als Auftragsverarbeiter. Die Daten liegen auf Servern in der Region {SUPABASE_REGION}. Rechtsgrundlage ist die Bereitstellung der App, die du nutzt (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
       <h3>Freunde und gemeinsame Bierdatenbank</h3>
